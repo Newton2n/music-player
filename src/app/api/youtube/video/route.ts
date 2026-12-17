@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   fetchYouTubeApi,
+  filterAndRankMusicTracks,
   handleYouTubeRouteError,
   mapSearchResourceToMedia,
   mapVideoResource,
@@ -36,25 +37,18 @@ export async function GET(req: NextRequest) {
 
     const rawVideo = videoResp.items?.[0];
     if (!rawVideo) {
-      throw new YouTubeServiceError("Video not found", 404, "NOT_FOUND");
+      throw new YouTubeServiceError("Track not found", 404, "NOT_FOUND");
     }
 
     const video = mapVideoResource(rawVideo);
-
-    // Fetch related videos using title/channel keywords
-    const queryWords = video.title
-      .replace(/[^\w\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length > 2)
-      .slice(0, 4)
-      .join(" ");
 
     const relatedSearch = await fetchYouTubeApi<YtSearchResponse>(
       "search",
       {
         part: "snippet",
         type: "video",
-        q: queryWords || video.channelTitle,
+        videoCategoryId: "10",
+        q: `${video.artist} ${video.title} music`,
         maxResults: "14",
       },
       { revalidate: 300 }
@@ -62,7 +56,10 @@ export async function GET(req: NextRequest) {
 
     const relatedIds = (relatedSearch.items ?? [])
       .map(mapSearchResourceToMedia)
-      .filter((item): item is MediaItem => item !== null && item.kind === "video" && item.id !== id)
+      .filter(
+        (item): item is MediaItem =>
+          item !== null && item.kind === "video" && item.id !== id
+      )
       .map((item) => item.id)
       .slice(0, 12);
 
@@ -76,7 +73,9 @@ export async function GET(req: NextRequest) {
         },
         { revalidate: 300 }
       );
-      related = (relatedDetails.items ?? []).map(mapVideoResource);
+      related = filterAndRankMusicTracks(
+        (relatedDetails.items ?? []).map(mapVideoResource)
+      );
     }
 
     return NextResponse.json({ video, related });

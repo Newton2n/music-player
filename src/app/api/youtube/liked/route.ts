@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import {
   fetchYouTubeApi,
+  filterAndRankMusicTracks,
   handleYouTubeRouteError,
   mapVideoResource,
   YouTubeServiceError,
@@ -18,14 +19,14 @@ export async function GET(req: NextRequest) {
     const session = await auth();
     if (!session?.accessToken) {
       throw new YouTubeServiceError(
-        "Sign in with Google to view your liked videos.",
+        "Sign in with Google to view your liked songs.",
         401,
         "UNAUTHORIZED"
       );
     }
 
     const pageToken = req.nextUrl.searchParams.get("pageToken") ?? undefined;
-    const maxResults = req.nextUrl.searchParams.get("maxResults") ?? "20";
+    const maxResults = req.nextUrl.searchParams.get("maxResults") ?? "25";
 
     const data = await fetchYouTubeApi<YtVideoListResponse>(
       "videos",
@@ -38,8 +39,13 @@ export async function GET(req: NextRequest) {
       { accessToken: session.accessToken }
     );
 
+    const items = filterAndRankMusicTracks(
+      (data.items ?? []).map(mapVideoResource),
+      { allowLongMixes: true }
+    );
+
     return NextResponse.json({
-      items: (data.items ?? []).map(mapVideoResource),
+      items,
       nextPageToken: data.nextPageToken ?? null,
     });
   } catch (err) {

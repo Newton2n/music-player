@@ -3,78 +3,45 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    /* #EAEFEF background */
-    --background: 180 14% 93%;
-    /* #25343F foreground text */
-    --foreground: 205 26% 20%;
-
-    /* Elevated light card surface */
-    --card: 180 20% 97%;
-    --card-foreground: 205 26% 20%;
-
-    --popover: 180 20% 97%;
-    --popover-foreground: 205 26% 20%;
-
-    /* #FF9B51 accent primary */
-    --primary: 25 100% 66%;
-    --primary-foreground: 205 30% 14%;
-
-    /* #BFC9D1 muted/secondary surface */
-    --secondary: 207 17% 84%;
-    --secondary-foreground: 205 26% 20%;
-
-    --muted: 207 17% 85%;
-    --muted-foreground: 205 16% 42%;
-
-    /* #FF9B51 accent */
-    --accent: 25 100% 66%;
-    --accent-foreground: 205 30% 14%;
-
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 98%;
-
-    /* #BFC9D1 border */
-    --border: 207 17% 78%;
-    --input: 207 17% 78%;
-    --ring: 25 100% 66%;
-
-    --radius: 1rem;
-  }
-
+  :root,
   .dark {
-    /* #25343F base dark background */
-    --background: 205 26% 20%;
-    /* #EAEFEF foreground text */
-    --foreground: 180 14% 93%;
+    /* #000000 background */
+    --background: 0 0% 0%;
+    /* #EEEEEE primary text */
+    --foreground: 0 0% 93.3%;
 
-    /* Slightly lighter slate surface for cards */
-    --card: 205 26% 24%;
-    --card-foreground: 180 14% 93%;
+    /* Surfaces: #EEEEEE at ~6% / 10% over black */
+    --card: 0 0% 6%;
+    --card-foreground: 0 0% 93.3%;
 
-    --popover: 205 26% 23%;
-    --popover-foreground: 180 14% 93%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 93.3%;
 
-    /* #FF9B51 accent primary */
-    --primary: 25 100% 66%;
-    --primary-foreground: 205 30% 12%;
+    /* #CF0A0A primary accent */
+    --primary: 0 91% 43%;
+    --primary-foreground: 0 0% 93.3%;
 
-    --secondary: 205 22% 28%;
-    --secondary-foreground: 180 14% 93%;
+    /* #EEEEEE at ~10% */
+    --secondary: 0 0% 10%;
+    --secondary-foreground: 0 0% 93.3%;
 
-    --muted: 205 22% 27%;
-    /* #BFC9D1 secondary text */
-    --muted-foreground: 207 17% 78%;
+    /* Muted surface & 60% #EEEEEE text */
+    --muted: 0 0% 10%;
+    --muted-foreground: 0 0% 58%;
 
-    --accent: 25 100% 66%;
-    --accent-foreground: 205 30% 12%;
+    /* #DC5F00 secondary accent */
+    --accent: 26 100% 43%;
+    --accent-foreground: 0 0% 93.3%;
 
-    --destructive: 0 68% 55%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 91% 43%;
+    --destructive-foreground: 0 0% 93.3%;
 
-    --border: 205 20% 32%;
-    --input: 205 20% 32%;
-    --ring: 25 100% 66%;
+    /* #EEEEEE at ~14% opacity */
+    --border: 0 0% 14%;
+    --input: 0 0% 14%;
+    --ring: 0 91% 43%;
+
+    --radius: 0.5rem;
   }
 }
 
@@ -85,11 +52,12 @@
 
   html,
   body {
-    @apply bg-background text-foreground antialiased;
+    background-color: #000000;
+    color: #eeeeee;
+    @apply antialiased;
     overscroll-behavior-y: contain;
   }
 
-  /* Custom subtle scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -98,17 +66,31 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
+    background: rgba(238, 238, 238, 0.14);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground));
+    background: rgba(238, 238, 238, 0.28);
   }
 }
 
 @layer utilities {
-  .glass-surface {
-    @apply bg-card/80 backdrop-blur-xl supports-[backdrop-filter]:bg-card/70;
+  .surface-6 {
+    background-color: rgba(238, 238, 238, 0.06);
+  }
+  .surface-10 {
+    background-color: rgba(238, 238, 238, 0.1);
+  }
+  .surface-14 {
+    background-color: rgba(238, 238, 238, 0.14);
+  }
+  .border-subtle {
+    border-color: rgba(238, 238, 238, 0.1);
+  }
+  .player-blur {
+    background-color: rgba(0, 0, 0, 0.84);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;

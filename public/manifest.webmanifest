@@ -1,14 +1,14 @@
 {
   "name": "Musi Tube — Music & Video PWA",
   "short_name": "Musi Tube",
-  "description": "A premium YouTube-powered music and video player PWA with background playback and lock-screen controls.",
+  "description": "A music-first YouTube PWA with audio-only playback, Song/Video toggle, and lock-screen controls.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#25343F",
-  "background_color": "#EAEFEF",
-  "categories": ["music", "entertainment", "video"],
+  "theme_color": "#000000",
+  "background_color": "#000000",
+  "categories": ["music", "entertainment"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

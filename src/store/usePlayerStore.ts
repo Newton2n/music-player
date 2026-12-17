@@ -68,7 +68,7 @@ export const usePlayerStore = create<PlayerState>()(
       isMuted: false,
       repeat: "off",
       shuffle: false,
-      mode: "video",
+      mode: "audio",
       isExpanded: false,
       history: [],
       localPlaylists: [

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  Compass,
   Disc3,
   Home,
   Library,
@@ -13,16 +14,20 @@ import {
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { AuthButton } from "@/components/auth-button";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { InstallPwaButton } from "@/components/install-pwa-button";
 import { MiniPlayer } from "@/components/player/mini-player";
 import { NowPlayingSheet } from "@/components/player/now-playing-sheet";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
-const NAV_ITEMS = [
+const MOBILE_NAV = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/search", label: "Search", icon: Search },
+  { href: "/explore", label: "Explore", icon: Compass },
   { href: "/library", label: "Library", icon: Library },
+  { href: "/search", label: "Search", icon: Search },
+];
+
+const DESKTOP_NAV = [
+  ...MOBILE_NAV,
   { href: "/queue", label: "Queue", icon: ListMusic },
 ];
 
@@ -43,23 +48,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card/70 backdrop-blur-xl md:flex">
+    <div className="min-h-screen bg-black text-[#EEEEEE]">
+      {/* Slim Desktop Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-subtle bg-black md:flex">
         <div className="flex h-16 items-center gap-2.5 px-5">
           <Link
             href="/"
             className="flex items-center gap-2.5 focus-visible:outline-none"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Disc3 className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE]">
+              <Disc3 className="h-4 w-4" />
             </div>
-            <span className="text-lg font-bold tracking-tight">Musi Tube</span>
+            <span className="text-base font-bold tracking-tight">Musi Tube</span>
           </Link>
         </div>
 
-        <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-4">
-          {NAV_ITEMS.map((item) => {
+        <nav aria-label="Main navigation" className="flex-1 space-y-1 px-3 py-3">
+          {DESKTOP_NAV.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/"
@@ -70,25 +75,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                    ? "surface-10 text-[#EEEEEE]"
+                    : "text-[#EEEEEE]/60 hover:surface-6 hover:text-[#EEEEEE]"
                 )}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4" />
+                  <Icon
+                    className={cn("h-4 w-4", active && "text-[#CF0A0A]")}
+                  />
                   {item.label}
                 </span>
                 {item.href === "/queue" && queueLength > 0 && (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                      active
-                        ? "bg-primary-foreground/20 text-primary-foreground"
-                        : "bg-secondary text-foreground"
-                    )}
-                  >
+                  <span className="rounded-full surface-10 px-2 py-0.5 text-[11px] font-semibold text-[#EEEEEE]">
                     {queueLength}
                   </span>
                 )}
@@ -97,27 +97,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="m-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 text-xs text-muted-foreground">
-          <p className="font-semibold text-foreground">Shortcuts</p>
-          <div className="mt-2 grid grid-cols-2 gap-y-1 text-[11px]">
-            <span>Space: Play/Pause</span>
+        <div className="m-3 rounded-lg border border-subtle surface-6 p-3 text-[11px] text-[#EEEEEE]/60">
+          <p className="font-semibold text-[#EEEEEE]">Shortcuts</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-y-1">
+            <span>Space: Play</span>
             <span>M: Mute</span>
             <span>J / L: ±10s</span>
-            <span>N / P: Next/Prev</span>
+            <span>N / P: Skip</span>
           </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col md:pl-64">
-        {/* Sticky Top Header */}
-        <header className="glass-surface sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/60 px-4 md:px-6">
+      {/* Main Content */}
+      <div className="flex min-h-screen flex-col md:pl-56">
+        {/* Top Header */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-subtle bg-black px-4 md:px-6">
           <Link
             href="/"
             className="flex items-center gap-2 md:hidden"
             aria-label="Musi Tube Home"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE]">
               <Disc3 className="h-4 w-4" />
             </div>
             <span className="font-bold tracking-tight">Musi Tube</span>
@@ -128,25 +128,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="relative hidden max-w-md flex-1 sm:block"
             role="search"
           >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#EEEEEE]/60" />
             <Input
               value={quickQuery}
               onChange={(e) => setQuickQuery(e.target.value)}
-              placeholder="Search music, videos, playlists..."
+              placeholder="Search songs, artists, albums..."
               aria-label="Quick search"
-              className="h-9 rounded-full pl-9 pr-4"
+              className="h-9 rounded-full border-subtle surface-6 pl-9 pr-4 text-[#EEEEEE] placeholder:text-[#EEEEEE]/50"
             />
           </form>
 
           <div className="flex items-center gap-2">
             <InstallPwaButton />
-            <ThemeToggle />
             <AuthButton />
           </div>
         </header>
 
-        {/* Page Body */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-36 pt-5 md:px-6 md:pb-28">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-36 pt-5 md:px-6 md:pb-24">
           {children}
         </main>
       </div>
@@ -155,12 +153,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MiniPlayer />
       <NowPlayingSheet />
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Nav */}
       <nav
         aria-label="Mobile navigation"
-        className="glass-surface fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border/70 px-2 md:hidden"
+        className="player-blur fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-subtle px-2 md:hidden"
       >
-        {NAV_ITEMS.map((item) => {
+        {MOBILE_NAV.map((item) => {
           const Icon = item.icon;
           const active =
             item.href === "/"
@@ -171,10 +169,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition-colors",
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+                "flex min-w-[60px] flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
+                active ? "text-[#CF0A0A]" : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
               )}
             >
               <Icon className="h-5 w-5" />

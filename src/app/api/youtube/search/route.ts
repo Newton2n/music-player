@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   fetchYouTubeApi,
+  filterAndRankMusicTracks,
   handleYouTubeRouteError,
   mapSearchResourceToMedia,
   mapVideoResource,
@@ -29,61 +30,61 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ items: [], nextPageToken: null });
     }
 
+    const isPlaylist = filter === "playlist";
+    const allowLongMixes = filter === "long-mixes";
+
     const searchParams: Record<string, string | undefined> = {
       part: "snippet",
-      q,
+      q: isPlaylist ? `${q} music` : `${q} music`,
       maxResults,
       pageToken,
+      type: isPlaylist ? "playlist" : "video",
+      videoCategoryId: isPlaylist ? undefined : "10",
     };
-
-    if (filter === "playlist") {
-      searchParams.type = "playlist";
-    } else if (filter === "music") {
-      searchParams.type = "video";
-      searchParams.videoCategoryId = "10";
-    } else {
-      searchParams.type = "video";
-    }
 
     const searchData = await fetchYouTubeApi<YtSearchResponse>(
       "search",
       searchParams,
-      { revalidate: 120 }
+      { revalidate: 180 }
     );
 
     const mapped = (searchData.items ?? [])
       .map(mapSearchResourceToMedia)
       .filter((x): x is MediaItem | PlaylistSummary => x !== null);
 
-    // Enrich video results with duration and viewCount
+    if (isPlaylist) {
+      return NextResponse.json({
+        items: mapped,
+        nextPageToken: searchData.nextPageToken ?? null,
+      });
+    }
+
+    // Enrich video results with duration, categoryId, and statistics
     const videoIds = mapped
       .filter((item): item is MediaItem => item.kind === "video")
       .map((item) => item.id);
 
-    let enrichedMap = new Map<string, MediaItem>();
-    if (videoIds.length > 0) {
-      const details = await fetchYouTubeApi<YtVideoListResponse>(
-        "videos",
-        {
-          part: "snippet,contentDetails,statistics",
-          id: videoIds.join(","),
-        },
-        { revalidate: 300 }
-      );
-      enrichedMap = new Map(
-        (details.items ?? []).map((v) => {
-          const m = mapVideoResource(v);
-          return [m.id, m];
-        })
-      );
+    if (videoIds.length === 0) {
+      return NextResponse.json({
+        items: [],
+        nextPageToken: searchData.nextPageToken ?? null,
+      });
     }
 
-    const items = mapped.map((item) =>
-      item.kind === "video" ? (enrichedMap.get(item.id) ?? item) : item
+    const details = await fetchYouTubeApi<YtVideoListResponse>(
+      "videos",
+      {
+        part: "snippet,contentDetails,statistics",
+        id: videoIds.join(","),
+      },
+      { revalidate: 300 }
     );
 
+    const enriched = (details.items ?? []).map(mapVideoResource);
+    const musicOnly = filterAndRankMusicTracks(enriched, { allowLongMixes });
+
     return NextResponse.json({
-      items,
+      items: musicOnly,
       nextPageToken: searchData.nextPageToken ?? null,
     });
   } catch (err) {

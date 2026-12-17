@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ListPlus,
   MoreVertical,
@@ -20,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { usePlayerStore } from "@/store/usePlayerStore";
-import { formatCompactNumber, formatDuration } from "@/lib/utils";
+import { formatDuration } from "@/lib/utils";
 import type { MediaItem, PlaylistSummary } from "@/types/youtube";
 
 interface VideoCardProps {
@@ -29,22 +28,22 @@ interface VideoCardProps {
 }
 
 export function VideoCard({ item, queueContext }: VideoCardProps) {
-  const router = useRouter();
   const playTrack = usePlayerStore((s) => s.playTrack);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
+  const setExpanded = usePlayerStore((s) => s.setExpanded);
 
-  const handlePlayAndWatch = () => {
+  const handlePlay = () => {
     playTrack(item, queueContext);
-    router.push(`/watch/${item.id}`);
+    setExpanded(true);
   };
 
   return (
-    <div className="group flex flex-col rounded-2xl border border-border/60 bg-card p-2.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-secondary">
+    <div className="group flex flex-col rounded-lg border border-subtle surface-6 p-2.5 transition-colors hover:border-[#DC5F00]/50">
+      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EEEEEE]/6">
         <button
           type="button"
-          onClick={handlePlayAndWatch}
+          onClick={handlePlay}
           className="relative h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`Play ${item.title}`}
         >
@@ -52,36 +51,33 @@ export function VideoCard({ item, queueContext }: VideoCardProps) {
             src={item.thumbnail}
             alt={item.title}
             fill
-            sizes="(max-width: 640px) 80vw, (max-width: 1024px) 40vw, 25vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 18vw"
+            className="object-cover transition-transform duration-200 group-hover:scale-105"
           />
-          <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/30">
-            <span className="flex h-11 w-11 scale-90 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition group-hover:scale-100 group-hover:opacity-100">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/40">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE] opacity-0 transition group-hover:opacity-100">
               <Play className="h-5 w-5 fill-current ml-0.5" />
             </span>
           </div>
         </button>
         {item.durationSeconds ? (
-          <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#EEEEEE]">
             {formatDuration(item.durationSeconds)}
           </span>
         ) : null}
       </div>
 
-      <div className="mt-2.5 flex items-start justify-between gap-2 px-0.5">
+      <div className="mt-2.5 flex items-start justify-between gap-1.5">
         <Link
           href={`/watch/${item.id}`}
           onClick={() => playTrack(item, queueContext)}
           className="min-w-0 flex-1 focus-visible:outline-none"
         >
-          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+          <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#EEEEEE] group-hover:text-[#DC5F00]">
             {item.title}
           </h3>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {item.channelTitle}
-            {item.viewCount
-              ? ` • ${formatCompactNumber(item.viewCount)} views`
-              : ""}
+          <p className="mt-0.5 truncate text-xs text-[#EEEEEE]/60">
+            {item.artist || item.channelTitle}
           </p>
         </Link>
 
@@ -90,14 +86,14 @@ export function VideoCard({ item, queueContext }: VideoCardProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0 rounded-full text-muted-foreground"
+              className="h-8 w-8 shrink-0 rounded-full text-[#EEEEEE]/60 hover:bg-[#EEEEEE]/10 hover:text-[#EEEEEE]"
               aria-label={`More actions for ${item.title}`}
             >
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={handlePlayAndWatch}>
+            <DropdownMenuItem onClick={handlePlay}>
               <Play className="h-4 w-4" />
               Play now
             </DropdownMenuItem>
@@ -130,28 +126,26 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
   return (
     <Link
       href={`/playlist/${playlist.id}`}
-      className="group flex flex-col rounded-2xl border border-border/60 bg-card p-2.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col rounded-lg border border-subtle surface-6 p-2.5 transition-colors hover:border-[#DC5F00]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-secondary">
+      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EEEEEE]/6">
         <Image
           src={playlist.thumbnail}
           alt={playlist.title}
           fill
-          sizes="(max-width: 640px) 80vw, (max-width: 1024px) 40vw, 25vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-105"
+          sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 18vw"
+          className="object-cover transition-transform duration-200 group-hover:scale-105"
         />
-        <div className="absolute inset-y-0 right-0 flex w-2/5 flex-col items-center justify-center bg-black/65 text-white backdrop-blur-sm">
-          <PlaySquare className="h-5 w-5 text-primary" />
-          <span className="mt-1 text-xs font-semibold">
-            {playlist.itemCount > 0 ? `${playlist.itemCount} tracks` : "Playlist"}
-          </span>
+        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded bg-black/80 px-2 py-0.5 text-[11px] font-semibold text-[#EEEEEE]">
+          <PlaySquare className="h-3.5 w-3.5 text-[#DC5F00]" />
+          {playlist.itemCount > 0 ? `${playlist.itemCount}` : "Mix"}
         </div>
       </div>
-      <div className="mt-2.5 px-0.5">
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary">
+      <div className="mt-2.5">
+        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#EEEEEE] group-hover:text-[#DC5F00]">
           {playlist.title}
         </h3>
-        <p className="mt-1 truncate text-xs text-muted-foreground">
+        <p className="mt-0.5 truncate text-xs text-[#EEEEEE]/60">
           {playlist.channelTitle}
         </p>
       </div>
@@ -161,10 +155,10 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
 
 export function MediaCardSkeleton() {
   return (
-    <div className="flex flex-col rounded-2xl border border-border/40 bg-card p-2.5">
-      <Skeleton className="aspect-video w-full rounded-xl" />
-      <Skeleton className="mt-3 h-4 w-4/5" />
-      <Skeleton className="mt-1.5 h-3 w-1/2" />
+    <div className="flex flex-col rounded-lg border border-subtle surface-6 p-2.5">
+      <Skeleton className="aspect-square w-full rounded-lg bg-[#EEEEEE]/10" />
+      <Skeleton className="mt-2.5 h-4 w-4/5 bg-[#EEEEEE]/10" />
+      <Skeleton className="mt-1.5 h-3 w-1/2 bg-[#EEEEEE]/6" />
     </div>
   );
 }

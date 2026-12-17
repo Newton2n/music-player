@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { decodeHtmlEntities, parseIsoDuration } from "@/lib/utils";
+import { cleanTrackTitle, scoreMusicTrack } from "@/lib/music/cleanTitle";
 import type {
   MediaItem,
   MediaThumbnails,
@@ -28,6 +29,7 @@ interface YtSnippet {
   publishedAt: string;
   channelId?: string;
   channelTitle?: string;
+  categoryId?: string;
   thumbnails?: YtThumbnails;
   resourceId?: {
     videoId?: string;
@@ -125,16 +127,23 @@ function mapThumbnails(t?: YtThumbnails): {
 export function mapVideoResource(item: YtVideoResource): MediaItem {
   const { best, map } = mapThumbnails(item.snippet.thumbnails);
   const duration = item.contentDetails?.duration;
+  const rawTitle = decodeHtmlEntities(item.snippet.title);
+  const channelTitle = decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown");
+  const cleaned = cleanTrackTitle(rawTitle, channelTitle);
+
   return {
     id: item.id,
     kind: "video",
-    title: decodeHtmlEntities(item.snippet.title),
+    title: cleaned.title,
+    rawTitle,
+    artist: cleaned.artist,
     channelId: item.snippet.channelId ?? "",
-    channelTitle: decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown"),
+    channelTitle,
     description: item.snippet.description ?? "",
     publishedAt: item.snippet.publishedAt,
     thumbnail: best,
     thumbnails: map,
+    categoryId: item.snippet.categoryId,
     duration,
     durationSeconds: parseIsoDuration(duration),
     viewCount: item.statistics?.viewCount,
@@ -147,12 +156,17 @@ export function mapSearchResourceToMedia(
 ): MediaItem | PlaylistSummary | null {
   const { best, map } = mapThumbnails(item.snippet.thumbnails);
   if (item.id.videoId) {
+    const rawTitle = decodeHtmlEntities(item.snippet.title);
+    const channelTitle = decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown");
+    const cleaned = cleanTrackTitle(rawTitle, channelTitle);
     return {
       id: item.id.videoId,
       kind: "video",
-      title: decodeHtmlEntities(item.snippet.title),
+      title: cleaned.title,
+      rawTitle,
+      artist: cleaned.artist,
       channelId: item.snippet.channelId ?? "",
-      channelTitle: decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown"),
+      channelTitle,
       description: item.snippet.description ?? "",
       publishedAt: item.snippet.publishedAt,
       thumbnail: best,
@@ -199,12 +213,17 @@ export function mapPlaylistItemToVideo(
     item.contentDetails?.videoId ?? item.snippet.resourceId?.videoId;
   if (!videoId) return null;
   const { best, map } = mapThumbnails(item.snippet.thumbnails);
+  const rawTitle = decodeHtmlEntities(item.snippet.title);
+  const channelTitle = decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown");
+  const cleaned = cleanTrackTitle(rawTitle, channelTitle);
   return {
     id: videoId,
     kind: "video",
-    title: decodeHtmlEntities(item.snippet.title),
+    title: cleaned.title,
+    rawTitle,
+    artist: cleaned.artist,
     channelId: item.snippet.channelId ?? "",
-    channelTitle: decodeHtmlEntities(item.snippet.channelTitle ?? "Unknown"),
+    channelTitle,
     description: item.snippet.description ?? "",
     publishedAt: item.snippet.publishedAt,
     thumbnail: best,
@@ -223,6 +242,30 @@ export function mapSubscriptionResource(
     description: item.snippet.description ?? "",
     thumbnail: best,
   };
+}
+
+export function filterAndRankMusicTracks(
+  items: MediaItem[],
+  options?: { allowLongMixes?: boolean }
+): MediaItem[] {
+  const maxSeconds = options?.allowLongMixes ? Infinity : 600;
+  return items
+    .filter((item) => {
+      if (item.categoryId && item.categoryId !== "10") return false;
+      if (
+        !options?.allowLongMixes &&
+        item.durationSeconds &&
+        item.durationSeconds > maxSeconds
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const scoreA = scoreMusicTrack(a.rawTitle ?? a.title, a.channelTitle);
+      const scoreB = scoreMusicTrack(b.rawTitle ?? b.title, b.channelTitle);
+      return scoreB - scoreA;
+    });
 }
 
 export async function fetchYouTubeApi<T>(
@@ -278,7 +321,7 @@ export async function fetchYouTubeApi<T>(
         message.toLowerCase().includes("quota"))
     ) {
       throw new YouTubeServiceError(
-        "YouTube API daily quota exceeded. Please try again later.",
+        "YouTube API daily quota exceeded. Showing cached results.",
         429,
         "QUOTA_EXCEEDED"
       );

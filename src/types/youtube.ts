@@ -12,12 +12,15 @@ export interface MediaItem {
   id: string;
   kind: "video";
   title: string;
+  rawTitle?: string;
+  artist: string;
   channelId: string;
   channelTitle: string;
   description: string;
   publishedAt: string;
   thumbnail: string;
   thumbnails: MediaThumbnails;
+  categoryId?: string;
   duration?: string;
   durationSeconds?: number;
   viewCount?: string;
@@ -52,6 +55,17 @@ export interface SearchPageResult {
 export interface VideoDetailsResponse {
   video: MediaItem;
   related: MediaItem[];
+}
+
+export interface FeedResponse {
+  isAuthenticated: boolean;
+  regionCode: string;
+  quotaExceeded?: boolean;
+  likes: MediaItem[];
+  newFromArtists: MediaItem[];
+  mixesForYou: MediaItem[];
+  playlists: PlaylistSummary[];
+  trending: MediaItem[];
 }
 
 export interface YouTubeApiErrorPayload {

@@ -18,6 +18,7 @@ interface PlayerContextValue {
   seekTo: (seconds: number) => void;
   seekBy: (delta: number) => void;
   registerWatchSlot: (el: HTMLDivElement | null) => void;
+  registerSheetSlot: (el: HTMLDivElement | null) => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -33,6 +34,7 @@ export function usePlayerContext(): PlayerContextValue {
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const [watchSlot, setWatchSlot] = useState<HTMLDivElement | null>(null);
+  const [sheetSlot, setSheetSlot] = useState<HTMLDivElement | null>(null);
   const [slotRect, setSlotRect] = useState<DOMRect | null>(null);
 
   const mode = usePlayerStore((s) => s.mode);
@@ -47,19 +49,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setWatchSlot(el);
   }, []);
 
+  const registerSheetSlot = useCallback((el: HTMLDivElement | null) => {
+    setSheetSlot(el);
+  }, []);
+
+  // Prefer sheetSlot when Now Playing is expanded; otherwise watchSlot
+  const activeSlot = isExpanded ? sheetSlot : watchSlot;
+
   useEffect(() => {
-    if (!watchSlot) {
+    if (!activeSlot || mode !== "video" || currentIndex < 0) {
       setSlotRect(null);
       return;
     }
 
     const updateRect = () => {
-      setSlotRect(watchSlot.getBoundingClientRect());
+      setSlotRect(activeSlot.getBoundingClientRect());
     };
 
     updateRect();
     const ro = new ResizeObserver(updateRect);
-    ro.observe(watchSlot);
+    ro.observe(activeSlot);
 
     window.addEventListener("resize", updateRect);
     window.addEventListener("scroll", updateRect, { passive: true });
@@ -69,50 +78,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("resize", updateRect);
       window.removeEventListener("scroll", updateRect);
     };
-  }, [watchSlot]);
+  }, [activeSlot, mode, currentIndex]);
 
   const showDockedVideo =
-    Boolean(watchSlot && slotRect) &&
+    Boolean(activeSlot && slotRect && slotRect.width > 0) &&
     mode === "video" &&
-    currentIndex >= 0 &&
-    !isExpanded;
+    currentIndex >= 0;
 
-  const containerStyle: React.CSSProperties = showDockedVideo && slotRect
-    ? {
-        position: "fixed",
-        top: slotRect.top,
-        left: slotRect.left,
-        width: slotRect.width,
-        height: slotRect.height,
-        zIndex: 15,
-        opacity: 1,
-        pointerEvents: "auto",
-        borderRadius: "1rem",
-        overflow: "hidden",
-      }
-    : {
-        position: "fixed",
-        bottom: 0,
-        right: 0,
-        width: 320,
-        height: 180,
-        zIndex: 0,
-        opacity: 0.01,
-        pointerEvents: "none",
-        overflow: "hidden",
-      };
+  const containerStyle: React.CSSProperties =
+    showDockedVideo && slotRect
+      ? {
+          position: "fixed",
+          top: slotRect.top,
+          left: slotRect.left,
+          width: slotRect.width,
+          height: slotRect.height,
+          zIndex: isExpanded ? 60 : 15,
+          opacity: 1,
+          pointerEvents: "auto",
+          borderRadius: "0.5rem",
+          overflow: "hidden",
+        }
+      : {
+          position: "fixed",
+          bottom: 0,
+          right: 0,
+          width: 320,
+          height: 180,
+          zIndex: 0,
+          opacity: 0.01,
+          pointerEvents: "none",
+          overflow: "hidden",
+        };
 
   return (
     <PlayerContext.Provider
-      value={{ isReady, seekTo, seekBy, registerWatchSlot }}
+      value={{
+        isReady,
+        seekTo,
+        seekBy,
+        registerWatchSlot,
+        registerSheetSlot,
+      }}
     >
       {children}
-      {/* Single persistent YouTube IFrame container mounted outside page transitions */}
       <div
         ref={playerContainerRef}
         style={containerStyle}
         aria-hidden={!showDockedVideo}
-        className="bg-black shadow-xl [&_iframe]:h-full [&_iframe]:w-full"
+        className="bg-black [&_iframe]:h-full [&_iframe]:w-full"
       />
     </PlayerContext.Provider>
   );

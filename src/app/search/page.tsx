@@ -14,11 +14,11 @@ import {
 import { fetchApiJson } from "@/lib/youtube-client";
 import type { MediaItem, SearchPageResult } from "@/types/youtube";
 
-type SearchFilter = "music" | "video" | "playlist";
+type SearchFilter = "music" | "long-mixes" | "playlist";
 
 const FILTERS: Array<{ id: SearchFilter; label: string }> = [
-  { id: "music", label: "Music" },
-  { id: "video", label: "Videos" },
+  { id: "music", label: "Songs" },
+  { id: "long-mixes", label: "Long mixes" },
   { id: "playlist", label: "Playlists" },
 ];
 
@@ -42,7 +42,6 @@ function SearchPageContent() {
     setActiveQuery(q);
   }, [searchParams]);
 
-  // Debounce input for suggestions & live search
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedInput(inputValue.trim());
@@ -78,7 +77,6 @@ function SearchPageContent() {
     enabled: activeQuery.trim().length > 0,
   });
 
-  // Infinite scroll observer
   useEffect(() => {
     const target = loadMoreRef.current;
     if (!target) return;
@@ -117,7 +115,6 @@ function SearchPageContent() {
 
   return (
     <div className="space-y-6">
-      {/* Search Bar with Suggestions */}
       <div className="relative mx-auto max-w-2xl">
         <form
           onSubmit={(e) => {
@@ -126,7 +123,7 @@ function SearchPageContent() {
           }}
           className="relative flex items-center"
         >
-          <SearchIcon className="pointer-events-none absolute left-4 h-4 w-4 text-muted-foreground" />
+          <SearchIcon className="pointer-events-none absolute left-4 h-4 w-4 text-[#EEEEEE]/60" />
           <Input
             value={inputValue}
             onFocus={() => setShowSuggestions(true)}
@@ -137,9 +134,9 @@ function SearchPageContent() {
               setInputValue(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="Search songs, artists, videos, playlists..."
-            aria-label="Search YouTube"
-            className="h-12 rounded-2xl pl-11 pr-20 text-base shadow-sm"
+            placeholder="Search songs, artists, albums, playlists..."
+            aria-label="Search music"
+            className="h-12 rounded-lg border-subtle surface-6 pl-11 pr-20 text-base text-[#EEEEEE]"
           />
           {inputValue && (
             <button
@@ -148,7 +145,7 @@ function SearchPageContent() {
                 setInputValue("");
                 setActiveQuery("");
               }}
-              className="absolute right-12 rounded-full p-1 text-muted-foreground hover:text-foreground"
+              className="absolute right-14 rounded-full p-1 text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
@@ -157,17 +154,16 @@ function SearchPageContent() {
           <Button
             type="submit"
             size="sm"
-            className="absolute right-2 rounded-xl"
+            className="absolute right-2 rounded-lg bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
           >
             Go
           </Button>
         </form>
 
-        {/* Suggestions Dropdown */}
         {showSuggestions &&
           suggestionsQuery.data?.suggestions &&
           suggestionsQuery.data.suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-2xl border border-border bg-popover p-1.5 shadow-xl">
+            <div className="absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-lg border border-subtle bg-[#0e0e0e] p-1">
               {suggestionsQuery.data.suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
@@ -176,9 +172,9 @@ function SearchPageContent() {
                     e.preventDefault();
                     submitSearch(suggestion);
                   }}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-secondary"
+                  className="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-[#EEEEEE] hover:surface-10"
                 >
-                  <SearchIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                  <SearchIcon className="h-3.5 w-3.5 text-[#EEEEEE]/60" />
                   <span className="truncate">{suggestion}</span>
                 </button>
               ))}
@@ -186,43 +182,47 @@ function SearchPageContent() {
           )}
       </div>
 
-      {/* Filter Chips */}
+      {/* Music Filter Chips */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {FILTERS.map((f) => (
-          <Button
+          <button
             key={f.id}
-            variant={filter === f.id ? "default" : "outline"}
-            size="sm"
+            type="button"
             onClick={() => setFilter(f.id)}
-            className="rounded-full px-4"
+            className={`rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors ${
+              filter === f.id
+                ? "border-[#DC5F00] bg-[#DC5F00] text-[#EEEEEE]"
+                : "border-subtle surface-6 text-[#EEEEEE]/70 hover:text-[#EEEEEE]"
+            }`}
           >
             {f.label}
-          </Button>
+          </button>
         ))}
       </div>
 
-      {/* Results */}
       {!activeQuery ? (
-        <div className="rounded-3xl border border-dashed border-border p-12 text-center">
-          <SearchIcon className="mx-auto h-10 w-10 text-muted-foreground/60" />
-          <h2 className="mt-3 text-lg font-semibold">Search Musi Tube</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Find any song, music video, live performance, or playlist on YouTube.
+        <div className="rounded-lg border border-dashed border-subtle p-12 text-center">
+          <SearchIcon className="mx-auto h-9 w-9 text-[#EEEEEE]/40" />
+          <h2 className="mt-3 text-base font-semibold text-[#EEEEEE]">
+            Search Musi Tube
+          </h2>
+          <p className="mt-1 text-xs text-[#EEEEEE]/60">
+            Find songs, official audio, long mixes, and music playlists.
           </p>
         </div>
       ) : searchQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {Array.from({ length: 10 }).map((_, i) => (
             <MediaCardSkeleton key={i} />
           ))}
         </div>
       ) : allItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          No results found for &ldquo;{activeQuery}&rdquo;.
+        <div className="rounded-lg border border-dashed border-subtle p-10 text-center text-sm text-[#EEEEEE]/60">
+          No music results found for &ldquo;{activeQuery}&rdquo;.
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {allItems.map((item, idx) =>
               item.kind === "playlist" ? (
                 <PlaylistCard key={`${item.id}-${idx}`} playlist={item} />
@@ -238,8 +238,8 @@ function SearchPageContent() {
 
           <div ref={loadMoreRef} className="flex justify-center py-6">
             {searchQuery.isFetchingNextPage && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <div className="flex items-center gap-2 text-xs text-[#EEEEEE]/60">
+                <Loader2 className="h-4 w-4 animate-spin text-[#CF0A0A]" />
                 Loading more...
               </div>
             )}
@@ -254,8 +254,8 @@ export default function SearchPage() {
   return (
     <Suspense
       fallback={
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {Array.from({ length: 10 }).map((_, i) => (
             <MediaCardSkeleton key={i} />
           ))}
         </div>

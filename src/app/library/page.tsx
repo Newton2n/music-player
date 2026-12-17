@@ -98,7 +98,7 @@ export default function LibraryPage() {
               ))}
             </div>
           ) : likedQuery.data?.items.length ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               {likedQuery.data.items.map((item) => (
                 <VideoCard
                   key={item.id}
@@ -207,7 +207,7 @@ export default function LibraryPage() {
               Tracks you play will appear here.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               {history.map((item) => (
                 <VideoCard key={item.id} item={item} queueContext={history} />
               ))}

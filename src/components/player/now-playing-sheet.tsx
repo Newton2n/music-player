@@ -1,12 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   ChevronDown,
-  ExternalLink,
-  Headphones,
   ListMusic,
   Pause,
   Play,
@@ -15,11 +13,9 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -27,8 +23,59 @@ import { usePlayerContext } from "@/components/player/player-context";
 import { QueueList } from "@/components/player/queue-list";
 import { formatDuration } from "@/lib/utils";
 
+function useArtworkTint(src: string | undefined): string {
+  const [tint, setTint] = useState("rgba(207, 10, 10, 0.22)");
+
+  useEffect(() => {
+    if (!src || typeof window === "undefined") return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = src;
+
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const { data } = ctx.getImageData(0, 0, 16, 16);
+        let r = 0,
+          g = 0,
+          b = 0,
+          count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          count++;
+        }
+        if (count > 0) {
+          setTint(
+            `rgba(${Math.round(r / count)}, ${Math.round(
+              g / count
+            )}, ${Math.round(b / count)}, 0.28)`
+          );
+        }
+      } catch {
+        setTint("rgba(207, 10, 10, 0.22)");
+      }
+    };
+
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  return tint;
+}
+
 export function NowPlayingSheet() {
   const [showQueue, setShowQueue] = useState(false);
+  const videoSlotRef = useRef<HTMLDivElement | null>(null);
 
   const queue = usePlayerStore((s) => s.queue);
   const currentIndex = usePlayerStore((s) => s.currentIndex);
@@ -49,11 +96,21 @@ export function NowPlayingSheet() {
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
-  const toggleMode = usePlayerStore((s) => s.toggleMode);
+  const setMode = usePlayerStore((s) => s.setMode);
   const setExpanded = usePlayerStore((s) => s.setExpanded);
 
-  const { seekTo } = usePlayerContext();
+  const { seekTo, registerSheetSlot } = usePlayerContext();
   const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
+  const tintColor = useArtworkTint(currentTrack?.thumbnail);
+
+  useEffect(() => {
+    if (isExpanded && mode === "video" && !showQueue) {
+      registerSheetSlot(videoSlotRef.current);
+    } else {
+      registerSheetSlot(null);
+    }
+    return () => registerSheetSlot(null);
+  }, [isExpanded, mode, showQueue, registerSheetSlot]);
 
   const handleDragEnd = (
     _: MouseEvent | TouchEvent | PointerEvent,
@@ -71,120 +128,127 @@ export function NowPlayingSheet() {
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
           exit={{ y: "100%" }}
-          transition={{ type: "spring", stiffness: 320, damping: 34 }}
+          transition={{ duration: 0.24, ease: "easeOut" }}
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0, bottom: 0.45 }}
+          dragElastic={{ top: 0, bottom: 0.35 }}
           onDragEnd={handleDragEnd}
-          className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-2xl"
+          style={{
+            background: `linear-gradient(180deg, ${tintColor} 0%, #000000 58%)`,
+          }}
+          className="fixed inset-0 z-50 flex flex-col bg-black text-[#EEEEEE]"
           role="dialog"
           aria-modal="true"
           aria-label="Now Playing"
         >
-          {/* Drag Handle + Header */}
+          {/* Top Bar with Song | Video Toggle */}
           <div className="flex flex-col items-center px-4 pt-3 pb-2">
             <div
-              className="mb-3 h-1.5 w-12 rounded-full bg-border"
+              className="mb-3 h-1 w-10 rounded-full bg-[#EEEEEE]/20"
               aria-hidden="true"
             />
-            <div className="flex w-full max-w-2xl items-center justify-between">
+            <div className="flex w-full max-w-xl items-center justify-between">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setExpanded(false)}
-                className="rounded-full"
+                className="h-11 w-11 rounded-full text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
                 aria-label="Close Now Playing"
               >
                 <ChevronDown className="h-5 w-5" />
               </Button>
 
-              <div className="text-center">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {mode === "audio" ? "Audio-Only Mode" : "Now Playing"}
-                </p>
+              {/* Song | Video Segmented Toggle */}
+              <div
+                role="tablist"
+                aria-label="Playback mode"
+                className="inline-flex rounded-full border border-subtle bg-black/60 p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "audio"}
+                  onClick={() => setMode("audio")}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    mode === "audio"
+                      ? "bg-[#EEEEEE] text-black"
+                      : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+                  }`}
+                >
+                  Song
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "video"}
+                  onClick={() => setMode("video")}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    mode === "video"
+                      ? "bg-[#EEEEEE] text-black"
+                      : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+                  }`}
+                >
+                  Video
+                </button>
               </div>
 
-              <div className="flex items-center gap-1">
-                <Button
-                  variant={showQueue ? "secondary" : "ghost"}
-                  size="icon"
-                  onClick={() => setShowQueue((prev) => !prev)}
-                  className="rounded-full"
-                  aria-label="Toggle queue"
-                >
-                  <ListMusic className="h-5 w-5" />
-                </Button>
-                <Link
-                  href={`/watch/${currentTrack.id}`}
-                  onClick={() => setExpanded(false)}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-secondary"
-                  aria-label="Go to watch page"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </Link>
-              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowQueue((prev) => !prev)}
+                className={`h-11 w-11 rounded-full hover:bg-[#EEEEEE]/10 ${
+                  showQueue ? "text-[#CF0A0A]" : "text-[#EEEEEE]"
+                }`}
+                aria-label="Toggle queue"
+              >
+                <ListMusic className="h-5 w-5" />
+              </Button>
             </div>
           </div>
 
-          {/* Main Content */}
-          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between overflow-y-auto px-6 pb-8 pt-2">
+          {/* Main Area */}
+          <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-between overflow-y-auto px-6 pb-8 pt-2">
             {showQueue ? (
               <div className="flex-1 overflow-y-auto py-2">
-                <h2 className="mb-3 text-base font-semibold">
+                <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#EEEEEE]/60">
                   Up Next ({queue.length})
                 </h2>
                 <QueueList />
               </div>
             ) : (
               <>
-                {/* Album-art style showcase */}
+                {/* Large Artwork or Live Video Slot */}
                 <div className="my-auto flex flex-col items-center py-4">
-                  <div className="relative aspect-square w-full max-w-[300px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-2xl">
-                    <Image
-                      src={currentTrack.thumbnail}
-                      alt={currentTrack.title}
-                      fill
-                      sizes="320px"
-                      className="object-cover"
-                      priority
+                  {mode === "video" ? (
+                    <div
+                      ref={videoSlotRef}
+                      className="aspect-video w-full overflow-hidden rounded-lg border border-subtle bg-black"
                     />
-                  </div>
-                </div>
-
-                {/* Track Info */}
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <h1 className="line-clamp-2 text-xl font-bold tracking-tight text-foreground">
-                        {currentTrack.title}
-                      </h1>
-                      <p className="truncate text-sm font-medium text-muted-foreground">
-                        {currentTrack.channelTitle}
-                      </p>
+                  ) : (
+                    <div className="relative aspect-square w-full max-w-[320px] overflow-hidden rounded-lg border border-subtle bg-[#EEEEEE]/6">
+                      <Image
+                        src={currentTrack.thumbnail}
+                        alt={currentTrack.title}
+                        fill
+                        sizes="320px"
+                        className="object-cover"
+                        priority
+                      />
                     </div>
-                    <Button
-                      variant={mode === "audio" ? "default" : "outline"}
-                      size="sm"
-                      onClick={toggleMode}
-                      className="shrink-0 rounded-full gap-1.5"
-                      aria-label="Toggle audio-only mode"
-                    >
-                      {mode === "audio" ? (
-                        <>
-                          <Headphones className="h-4 w-4" />
-                          Audio
-                        </>
-                      ) : (
-                        <>
-                          <Video className="h-4 w-4" />
-                          Video
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                  )}
                 </div>
 
-                {/* Seek Slider */}
+                {/* Track Title & Artist */}
+                <div className="space-y-1">
+                  <h1 className="line-clamp-2 text-xl font-bold tracking-tight text-[#EEEEEE]">
+                    {currentTrack.title}
+                  </h1>
+                  <p className="truncate text-sm text-[#EEEEEE]/60">
+                    {currentTrack.artist || currentTrack.channelTitle}
+                  </p>
+                </div>
+
+                {/* Seek Slider (#CF0A0A) */}
                 <div className="mt-5 space-y-2">
                   <Slider
                     value={[Math.min(currentTime, duration || 100)]}
@@ -193,20 +257,20 @@ export function NowPlayingSheet() {
                     onValueChange={([val]) => seekTo(val)}
                     aria-label="Seek track position"
                   />
-                  <div className="flex justify-between text-xs font-medium text-muted-foreground">
+                  <div className="flex justify-between text-xs text-[#EEEEEE]/60">
                     <span>{formatDuration(currentTime)}</span>
                     <span>{formatDuration(duration)}</span>
                   </div>
                 </div>
 
-                {/* Primary Transport Controls */}
+                {/* Transport Controls */}
                 <div className="mt-4 flex items-center justify-between">
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={toggleShuffle}
-                    className={`rounded-full ${
-                      shuffle ? "text-primary" : "text-muted-foreground"
+                    className={`h-11 w-11 rounded-full hover:bg-[#EEEEEE]/10 ${
+                      shuffle ? "text-[#DC5F00]" : "text-[#EEEEEE]/60"
                     }`}
                     aria-label="Toggle shuffle"
                   >
@@ -223,17 +287,16 @@ export function NowPlayingSheet() {
                         prevTrack();
                       }
                     }}
-                    className="h-12 w-12 rounded-full"
+                    className="h-12 w-12 rounded-full text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
                     aria-label="Previous track"
                   >
                     <SkipBack className="h-6 w-6 fill-current" />
                   </Button>
 
                   <Button
-                    variant="default"
                     size="icon"
                     onClick={() => setIsPlaying(!isPlaying)}
-                    className="h-16 w-16 rounded-full shadow-lg"
+                    className="h-16 w-16 rounded-full bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
                     aria-label={isPlaying ? "Pause" : "Play"}
                   >
                     {isPlaying ? (
@@ -247,7 +310,7 @@ export function NowPlayingSheet() {
                     variant="ghost"
                     size="icon"
                     onClick={() => nextTrack()}
-                    className="h-12 w-12 rounded-full"
+                    className="h-12 w-12 rounded-full text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
                     aria-label="Next track"
                   >
                     <SkipForward className="h-6 w-6 fill-current" />
@@ -257,8 +320,8 @@ export function NowPlayingSheet() {
                     variant="ghost"
                     size="icon"
                     onClick={cycleRepeat}
-                    className={`rounded-full ${
-                      repeat !== "off" ? "text-primary" : "text-muted-foreground"
+                    className={`h-11 w-11 rounded-full hover:bg-[#EEEEEE]/10 ${
+                      repeat !== "off" ? "text-[#DC5F00]" : "text-[#EEEEEE]/60"
                     }`}
                     aria-label={`Repeat mode: ${repeat}`}
                   >
@@ -270,19 +333,19 @@ export function NowPlayingSheet() {
                   </Button>
                 </div>
 
-                {/* Volume Slider */}
-                <div className="mt-6 flex items-center gap-3">
+                {/* Volume */}
+                <div className="mt-5 flex items-center gap-3">
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={toggleMute}
-                    className="h-8 w-8 rounded-full"
+                    className="h-9 w-9 rounded-full text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
                     aria-label={isMuted ? "Unmute" : "Mute"}
                   >
                     {isMuted || volume === 0 ? (
-                      <VolumeX className="h-4 w-4 text-muted-foreground" />
+                      <VolumeX className="h-4 w-4" />
                     ) : (
-                      <Volume2 className="h-4 w-4 text-muted-foreground" />
+                      <Volume2 className="h-4 w-4" />
                     )}
                   </Button>
                   <Slider

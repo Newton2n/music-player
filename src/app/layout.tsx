@@ -13,15 +13,15 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Musi Tube — Music & Video PWA",
+    default: "Musi Tube",
     template: "%s | Musi Tube",
   },
   description:
-    "A premium YouTube-powered music and video player PWA with background playback and lock-screen controls.",
+    "Audio-first YouTube Music PWA with background playback, Song/Video toggle, and lock-screen controls.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "black",
     title: "Musi Tube",
   },
   icons: {
@@ -34,10 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#EAEFEF" },
-    { media: "(prefers-color-scheme: dark)", color: "#25343F" },
-  ],
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -49,8 +46,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={inter.variable}>
-      <body className="font-sans">
+    <html lang="en" className={`dark ${inter.variable}`}>
+      <body className="bg-black font-sans text-[#EEEEEE]">
         <Providers>
           <PlayerProvider>
             <AppShell>{children}</AppShell>

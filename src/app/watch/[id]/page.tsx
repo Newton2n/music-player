@@ -2,18 +2,9 @@
 
 import Image from "next/image";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BookmarkPlus,
-  ChevronDown,
-  ChevronUp,
-  Headphones,
-  ListPlus,
-  Play,
-  SkipForward,
-  Video,
-} from "lucide-react";
+import { BookmarkPlus, ListPlus, Play, SkipForward } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,14 +20,12 @@ import { VideoCard } from "@/components/media-card";
 import { usePlayerContext } from "@/components/player/player-context";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import { fetchApiJson } from "@/lib/youtube-client";
-import { formatCompactNumber } from "@/lib/utils";
 import type { VideoDetailsResponse } from "@/types/youtube";
 
 export default function WatchPage() {
   const params = useParams<{ id: string }>();
   const videoId = params.id;
   const slotRef = useRef<HTMLDivElement | null>(null);
-  const [descExpanded, setDescExpanded] = useState(false);
 
   const { registerWatchSlot } = usePlayerContext();
 
@@ -47,7 +36,7 @@ export default function WatchPage() {
   const playTrack = usePlayerStore((s) => s.playTrack);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
-  const toggleMode = usePlayerStore((s) => s.toggleMode);
+  const setMode = usePlayerStore((s) => s.setMode);
   const saveToLocalPlaylist = usePlayerStore((s) => s.saveToLocalPlaylist);
 
   const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
@@ -59,15 +48,14 @@ export default function WatchPage() {
         `/api/youtube/video?id=${encodeURIComponent(videoId)}`
       ),
     enabled: Boolean(videoId),
+    staleTime: 1000 * 60 * 10,
   });
 
-  // Register the watch video slot with the persistent player
   useEffect(() => {
     registerWatchSlot(slotRef.current);
     return () => registerWatchSlot(null);
   }, [registerWatchSlot]);
 
-  // Auto-load this video into the persistent player if not already playing it
   useEffect(() => {
     const video = videoQuery.data?.video;
     if (!video) return;
@@ -81,88 +69,89 @@ export default function WatchPage() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      {/* Main Player + Metadata Column */}
       <div className="space-y-4 lg:col-span-2">
-        {/* Video Slot / Audio-Only Album Art */}
+        {/* Song | Video Toggle */}
+        <div className="flex items-center justify-between">
+          <div
+            role="tablist"
+            aria-label="Playback mode"
+            className="inline-flex rounded-full border border-subtle surface-6 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "audio"}
+              onClick={() => setMode("audio")}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                mode === "audio"
+                  ? "bg-[#EEEEEE] text-black"
+                  : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+              }`}
+            >
+              Song
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "video"}
+              onClick={() => setMode("video")}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                mode === "video"
+                  ? "bg-[#EEEEEE] text-black"
+                  : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+              }`}
+            >
+              Video
+            </button>
+          </div>
+        </div>
+
+        {/* Video Slot or Audio Album Art */}
         <div
           ref={slotRef}
-          className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border/70 bg-black shadow-lg"
+          className="relative aspect-video w-full overflow-hidden rounded-lg border border-subtle bg-black"
         >
           {mode === "audio" && video && (
-            <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#25343F] via-[#1d2932] to-black p-6 text-center text-white">
-              <div className="relative h-36 w-36 overflow-hidden rounded-2xl border border-white/15 shadow-2xl sm:h-48 sm:w-48">
+            <div className="flex h-full w-full items-center justify-center surface-6 p-6">
+              <div className="relative aspect-square h-full max-h-[260px] overflow-hidden rounded-lg border border-subtle">
                 <Image
                   src={video.thumbnail}
                   alt={video.title}
                   fill
-                  sizes="192px"
+                  sizes="260px"
                   className="object-cover"
                 />
               </div>
-              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary">
-                <Headphones className="h-3.5 w-3.5" />
-                Audio-Only Mode Active
-              </p>
             </div>
           )}
         </div>
 
-        {/* Title & Actions */}
         {videoQuery.isLoading ? (
           <div className="space-y-3">
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-7 w-3/4 bg-[#EEEEEE]/10" />
+            <Skeleton className="h-4 w-1/3 bg-[#EEEEEE]/6" />
           </div>
         ) : video ? (
           <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl">
-                  {video.title}
-                </h1>
-                <p className="mt-1 text-sm font-medium text-muted-foreground">
-                  {video.channelTitle}
-                  {video.viewCount
-                    ? ` • ${formatCompactNumber(video.viewCount)} views`
-                    : ""}
-                  {video.likeCount
-                    ? ` • ${formatCompactNumber(video.likeCount)} likes`
-                    : ""}
-                </p>
-              </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-[#EEEEEE] sm:text-2xl">
+                {video.title}
+              </h1>
+              <p className="mt-1 text-sm text-[#EEEEEE]/60">
+                {video.artist || video.channelTitle}
+              </p>
             </div>
 
-            {/* Action Pills */}
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                variant={mode === "audio" ? "default" : "outline"}
-                size="sm"
-                onClick={toggleMode}
-                className="rounded-full"
-              >
-                {mode === "audio" ? (
-                  <>
-                    <Video className="h-4 w-4" />
-                    Show Video
-                  </>
-                ) : (
-                  <>
-                    <Headphones className="h-4 w-4" />
-                    Audio-Only
-                  </>
-                )}
-              </Button>
-
-              <Button
-                variant="outline"
                 size="sm"
                 onClick={() => {
                   playTrack(video, [video, ...related]);
                   toast.success("Playing now");
                 }}
-                className="rounded-full"
+                className="rounded-full bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
               >
-                <Play className="h-4 w-4" />
+                <Play className="h-4 w-4 fill-current" />
                 Play
               </Button>
 
@@ -173,7 +162,7 @@ export default function WatchPage() {
                   playNextInQueue(video);
                   toast.success("Playing next");
                 }}
-                className="rounded-full"
+                className="rounded-full border-subtle surface-6 text-[#EEEEEE]"
               >
                 <SkipForward className="h-4 w-4" />
                 Play next
@@ -186,7 +175,7 @@ export default function WatchPage() {
                   addToQueue(video);
                   toast.success("Added to queue");
                 }}
-                className="rounded-full"
+                className="rounded-full border-subtle surface-6 text-[#EEEEEE]"
               >
                 <ListPlus className="h-4 w-4" />
                 Add to queue
@@ -194,9 +183,13 @@ export default function WatchPage() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="rounded-full">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full border-subtle surface-6 text-[#EEEEEE]"
+                  >
                     <BookmarkPlus className="h-4 w-4" />
-                    Save to playlist
+                    Save
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
@@ -216,49 +209,23 @@ export default function WatchPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-
-            {/* Expandable Description */}
-            {video.description && (
-              <div className="rounded-2xl border border-border/60 bg-card p-4 text-sm">
-                <p
-                  className={`whitespace-pre-line text-muted-foreground ${
-                    descExpanded ? "" : "line-clamp-3"
-                  }`}
-                >
-                  {video.description}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setDescExpanded((prev) => !prev)}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                >
-                  {descExpanded ? (
-                    <>
-                      Show less <ChevronUp className="h-3.5 w-3.5" />
-                    </>
-                  ) : (
-                    <>
-                      Show more <ChevronDown className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
           </div>
         ) : null}
       </div>
 
-      {/* Related Videos Column */}
+      {/* Related Music */}
       <aside className="space-y-3">
-        <h2 className="text-base font-bold tracking-tight">Up Next & Related</h2>
+        <h2 className="text-base font-bold tracking-tight text-[#EEEEEE]">
+          Up Next
+        </h2>
         {videoQuery.isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-24 w-full rounded-lg bg-[#EEEEEE]/10" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-2">
             {related.map((item) => (
               <VideoCard key={item.id} item={item} queueContext={related} />
             ))}
