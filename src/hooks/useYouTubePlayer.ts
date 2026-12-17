@@ -104,31 +104,35 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
   const nextTrack = usePlayerStore((s) => s.nextTrack);
 
   const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
+  const currentTrackId = currentTrack?.id ?? null;
   const repeatRef = useRef(repeat);
   repeatRef.current = repeat;
 
   const nextTrackRef = useRef(nextTrack);
   nextTrackRef.current = nextTrack;
 
+  // Initialize the single persistent YT.Player once we have a track ID
+  // (YouTube IFrame API does not reliably fire onReady when videoId is undefined)
   useEffect(() => {
-    let mounted = true;
-    const container = containerRef.current;
-    if (!container) return;
+    if (!currentTrackId || playerRef.current) return;
+    let cancelled = false;
 
     loadYouTubeIframeApi().then((YT) => {
-      if (!mounted || !containerRef.current || playerRef.current) return;
+      if (cancelled || !containerRef.current || playerRef.current) return;
 
       const playerTarget = document.createElement("div");
       playerTarget.id = "musi-tube-yt-iframe";
       containerRef.current.innerHTML = "";
       containerRef.current.appendChild(playerTarget);
 
+      loadedVideoIdRef.current = currentTrackId;
+
       playerRef.current = new YT.Player(playerTarget, {
         width: "100%",
         height: "100%",
-        videoId: currentTrack?.id,
+        videoId: currentTrackId,
         playerVars: {
-          autoplay: 0,
+          autoplay: usePlayerStore.getState().isPlaying ? 1 : 0,
           controls: 1,
           modestbranding: 1,
           rel: 0,
@@ -138,7 +142,7 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
         },
         events: {
           onReady: (event) => {
-            if (!mounted) return;
+            if (cancelled) return;
             setIsReady(true);
             const state = usePlayerStore.getState();
             event.target.setVolume(state.volume);
@@ -147,16 +151,12 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
             } else {
               event.target.unMute();
             }
-            if (state.currentIndex >= 0 && state.queue[state.currentIndex]) {
-              const id = state.queue[state.currentIndex].id;
-              loadedVideoIdRef.current = id;
-              if (state.isPlaying) {
-                event.target.playVideo();
-              }
+            if (state.isPlaying) {
+              event.target.playVideo();
             }
           },
           onStateChange: (event) => {
-            if (!mounted) return;
+            if (cancelled) return;
             const YTState = window.YT?.PlayerState;
             if (!YTState) return;
 
@@ -197,7 +197,15 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
     });
 
     return () => {
-      mounted = false;
+      cancelled = true;
+    };
+    // Intentionally only trigger initialization when currentTrackId becomes available
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrackId]);
+
+  // Destroy player only when the root provider unmounts
+  useEffect(() => {
+    return () => {
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -207,8 +215,6 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
         playerRef.current = null;
       }
     };
-    // Mount once in root layout
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load track when currentTrack changes
