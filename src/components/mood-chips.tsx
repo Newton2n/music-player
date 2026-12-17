@@ -34,7 +34,7 @@ export function MoodChips({ selectedMood, onSelectMood }: MoodChipsProps) {
             type="button"
             onClick={() => onSelectMood(active ? null : mood.id)}
             className={cn(
-              "shrink-0 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "shrink-0 rounded-lg border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "border-[#DC5F00] bg-[#DC5F00] text-[#EEEEEE]"
                 : "border-subtle surface-6 text-[#EEEEEE]/80 hover:border-[#DC5F00]/60 hover:text-[#EEEEEE]"

@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import {
   fetchYouTubeApi,
   filterAndRankMusicTracks,
@@ -48,26 +48,28 @@ function dedupeById(items: MediaItem[]): MediaItem[] {
   return out;
 }
 
-export const getCachedTrendingMusic = unstable_cache(
-  async (regionCode: string): Promise<MediaItem[]> => {
-    const data = await fetchYouTubeApi<YtVideoListResponse>(
-      "videos",
-      {
-        part: "snippet,contentDetails,statistics",
-        chart: "mostPopular",
-        videoCategoryId: "10",
-        regionCode,
-        maxResults: "24",
-      },
-      { revalidate: 1800 }
-    );
-    return filterAndRankMusicTracks(
-      (data.items ?? []).map(mapVideoResource)
-    );
-  },
-  ["musi-tube-trending-music"],
-  { revalidate: 1800 }
-);
+export async function getCachedTrendingMusic(
+  regionCode: string
+): Promise<MediaItem[]> {
+  "use cache";
+  cacheLife({ revalidate: 1800, stale: 300, expire: 3600 });
+  cacheTag("trending-music", `trending-music-${regionCode}`);
+
+  const data = await fetchYouTubeApi<YtVideoListResponse>(
+    "videos",
+    {
+      part: "snippet,contentDetails,statistics",
+      chart: "mostPopular",
+      videoCategoryId: "10",
+      regionCode,
+      maxResults: "24",
+    },
+    { revalidate: 1800 }
+  );
+  return filterAndRankMusicTracks(
+    (data.items ?? []).map(mapVideoResource)
+  );
+}
 
 async function fetchUserLikes(accessToken: string): Promise<MediaItem[]> {
   const data = await fetchYouTubeApi<YtVideoListResponse>(

@@ -44,7 +44,7 @@ export function VideoCard({ item, queueContext }: VideoCardProps) {
         <button
           type="button"
           onClick={handlePlay}
-          className="relative h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative h-full w-full text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`Play ${item.title}`}
         >
           <Image
@@ -71,7 +71,7 @@ export function VideoCard({ item, queueContext }: VideoCardProps) {
         <Link
           href={`/watch/${item.id}`}
           onClick={() => playTrack(item, queueContext)}
-          className="min-w-0 flex-1 focus-visible:outline-none"
+          className="min-w-0 flex-1 focus-visible:outline-hidden"
         >
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#EEEEEE] group-hover:text-[#DC5F00]">
             {item.title}
@@ -126,7 +126,7 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
   return (
     <Link
       href={`/playlist/${playlist.id}`}
-      className="group flex flex-col rounded-lg border border-subtle surface-6 p-2.5 transition-colors hover:border-[#DC5F00]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col rounded-lg border border-subtle surface-6 p-2.5 transition-colors hover:border-[#DC5F00]/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#EEEEEE]/6">
         <Image

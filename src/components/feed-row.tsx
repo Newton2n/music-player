@@ -74,7 +74,7 @@ export function FeedRow({
                 playTrack(item, items);
                 setExpanded(true);
               }}
-              className="group w-36 shrink-0 snap-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:w-44"
+              className="group w-36 shrink-0 snap-start text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:w-44"
               aria-label={`Play ${item.title} by ${item.artist}`}
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-subtle bg-[#EEEEEE]/6">
@@ -104,7 +104,7 @@ export function FeedRow({
             <Link
               key={pl.id}
               href={`/playlist/${pl.id}`}
-              className="group w-36 shrink-0 snap-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:w-44"
+              className="group w-36 shrink-0 snap-start text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:w-44"
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-subtle bg-[#EEEEEE]/6">
                 <Image

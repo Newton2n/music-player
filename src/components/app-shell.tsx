@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-16 items-center gap-2.5 px-5">
           <Link
             href="/"
-            className="flex items-center gap-2.5 focus-visible:outline-none"
+            className="flex items-center gap-2.5 focus-visible:outline-hidden"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE]">
               <Disc3 className="h-4 w-4" />

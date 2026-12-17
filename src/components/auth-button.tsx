@@ -49,7 +49,7 @@ export function AuthButton() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="rounded-full ring-2 ring-transparent transition hover:ring-primary focus-visible:outline-none focus-visible:ring-primary"
+          className="rounded-full ring-2 ring-transparent transition hover:ring-primary focus-visible:outline-hidden focus-visible:ring-primary"
           aria-label="Open account menu"
         >
           <Avatar className="h-9 w-9">

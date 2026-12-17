@@ -43,7 +43,7 @@ export function MiniPlayer() {
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
                 aria-label="Open Now Playing"
               >
                 <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
