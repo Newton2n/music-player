@@ -109,9 +109,6 @@ function SearchPageContent() {
   };
 
   const allItems = searchQuery.data?.pages.flatMap((p) => p.items) ?? [];
-  const videoQueueContext = allItems.filter(
-    (item): item is MediaItem => item.kind === "video"
-  );
 
   return (
     <div className="space-y-6">
@@ -230,7 +227,6 @@ function SearchPageContent() {
                 <VideoCard
                   key={`${item.id}-${idx}`}
                   item={item}
-                  queueContext={videoQueueContext}
                 />
               )
             )}

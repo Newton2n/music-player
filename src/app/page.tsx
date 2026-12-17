@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSession, signIn } from "next-auth/react";
-import { useQuery } from "@tanstack/react-query";
-import { LogIn, Music2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { Link2, Loader2, Music2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { MoodChips, MOODS, type MoodId } from "@/components/mood-chips";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MoodChips } from "@/components/mood-chips";
 import { FeedRow } from "@/components/feed-row";
 import { fetchApiJson } from "@/lib/youtube-client";
-import { usePlayerStore } from "@/store/usePlayerStore";
-import type { FeedResponse, SearchPageResult, MediaItem } from "@/types/youtube";
+import type { HomeFeedResponse } from "@/types/youtube";
 
 function getClientRegion(): string {
   if (typeof navigator === "undefined") return "US";
@@ -21,77 +22,207 @@ function getClientRegion(): string {
   return "US";
 }
 
+function FeedRowSkeleton() {
+  return (
+    <section className="space-y-3">
+      <Skeleton className="h-6 w-44 bg-[#EEEEEE]/10" />
+      <div className="flex gap-3.5 overflow-x-auto pb-2 no-scrollbar">
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div key={idx} className="w-36 shrink-0 space-y-2 sm:w-44">
+            <Skeleton className="aspect-square w-full rounded-lg bg-[#EEEEEE]/10" />
+            <Skeleton className="h-3.5 w-4/5 bg-[#EEEEEE]/10" />
+            <Skeleton className="h-3 w-1/2 bg-[#EEEEEE]/6" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const { data: session } = useSession();
-  const isAuthenticated = Boolean(session?.accessToken);
-  const history = usePlayerStore((s) => s.history);
-  const [selectedMood, setSelectedMood] = useState<MoodId | null>(null);
+  const queryClient = useQueryClient();
+  const [selectedChip, setSelectedChip] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const [pullDistance, setPullDistance] = useState(0);
+  const fallbackToastShownRef = useRef(false);
 
   const regionCode = useMemo(() => getClientRegion(), []);
-  const seedIds = useMemo(
-    () => history.slice(0, 5).map((h) => h.id).join(","),
-    [history]
-  );
 
-  const feedQuery = useQuery({
-    queryKey: ["feed", isAuthenticated, regionCode, seedIds],
-    queryFn: () => {
-      const params = new URLSearchParams({ region: regionCode });
-      if (seedIds) params.set("seeds", seedIds);
-      return fetchApiJson<FeedResponse>(`/api/feed?${params.toString()}`, {
+  const homeQuery = useInfiniteQuery({
+    queryKey: [
+      "home-feed",
+      selectedChip ?? "default",
+      regionCode,
+      session?.user?.id ?? "guest",
+    ],
+    queryFn: ({ pageParam = 0 }) => {
+      const params = new URLSearchParams({
+        region: regionCode,
+        continuation: String(pageParam),
+      });
+      if (selectedChip) {
+        params.set("chip", selectedChip);
+      }
+      return fetchApiJson<HomeFeedResponse>(`/api/home?${params.toString()}`, {
         silentError: true,
       });
     },
-    staleTime: 1000 * 60 * 10,
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasContinuation ? lastPage.continuationIndex + 1 : undefined,
+    staleTime: 1000 * 60 * 5,
   });
 
-  const activeMoodObj = MOODS.find((m) => m.id === selectedMood);
-
-  const moodQuery = useQuery({
-    queryKey: ["mood-search", selectedMood],
-    queryFn: () =>
-      fetchApiJson<SearchPageResult>(
-        `/api/youtube/search?q=${encodeURIComponent(
-          activeMoodObj?.query ?? ""
-        )}&filter=music&maxResults=16`
-      ),
-    enabled: Boolean(activeMoodObj),
-    staleTime: 1000 * 60 * 10,
-  });
+  const firstPage = homeQuery.data?.pages[0];
 
   useEffect(() => {
-    if (feedQuery.data?.quotaExceeded) {
-      toast.warning("YouTube API daily quota exceeded", {
-        description: "Showing cached music results.",
+    if (
+      firstPage?.source === "official" &&
+      firstPage.fallbackReason &&
+      !fallbackToastShownRef.current
+    ) {
+      fallbackToastShownRef.current = true;
+      toast.warning("Showing regional trending music", {
+        description: firstPage.fallbackReason,
       });
     }
-  }, [feedQuery.data?.quotaExceeded]);
+  }, [firstPage?.source, firstPage?.fallbackReason]);
 
-  const moodItems = (moodQuery.data?.items ?? []).filter(
-    (item): item is MediaItem => item.kind === "video"
-  );
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return;
 
-  const feed = feedQuery.data;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries[0]?.isIntersecting &&
+          homeQuery.hasNextPage &&
+          !homeQuery.isFetchingNextPage
+        ) {
+          void homeQuery.fetchNextPage();
+        }
+      },
+      { rootMargin: "240px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    homeQuery.hasNextPage,
+    homeQuery.isFetchingNextPage,
+    homeQuery.fetchNextPage,
+  ]);
+
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    fallbackToastShownRef.current = false;
+    try {
+      const params = new URLSearchParams({
+        region: regionCode,
+        continuation: "0",
+        refresh: "1",
+      });
+      if (selectedChip) {
+        params.set("chip", selectedChip);
+      }
+      const fresh = await fetchApiJson<HomeFeedResponse>(
+        `/api/home?${params.toString()}`,
+        { silentError: true }
+      );
+      queryClient.setQueryData(
+        [
+          "home-feed",
+          selectedChip ?? "default",
+          regionCode,
+          session?.user?.id ?? "guest",
+        ],
+        { pages: [fresh], pageParams: [0] }
+      );
+    } catch {
+      await homeQuery.refetch();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (window.scrollY <= 0) {
+      touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartYRef.current === null || window.scrollY > 0) return;
+    const delta = (e.touches[0]?.clientY ?? 0) - touchStartYRef.current;
+    if (delta > 0) {
+      setPullDistance(Math.min(delta, 96));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullDistance >= 64) {
+      void handleRefresh();
+    }
+    touchStartYRef.current = null;
+    setPullDistance(0);
+  };
+
+  const chips = firstPage?.chips ?? [];
+  const allSections = homeQuery.data?.pages.flatMap((p) => p.sections) ?? [];
+  const isConnected = Boolean(firstPage?.isConnected);
 
   return (
-    <div className="space-y-8">
-      {/* Mood Chips Row */}
-      <MoodChips
-        selectedMood={selectedMood}
-        onSelectMood={setSelectedMood}
-      />
-
-      {/* Active Mood Search Results */}
-      {selectedMood && activeMoodObj && (
-        <FeedRow
-          title={`${activeMoodObj.label} Mix`}
-          items={moodItems}
-          isLoading={moodQuery.isLoading}
-        />
+    <div
+      className="space-y-8"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Pull-to-refresh indicator */}
+      {(pullDistance > 16 || isRefreshing) && (
+        <div className="flex items-center justify-center gap-2 py-1 text-xs text-[#EEEEEE]/70">
+          <Loader2
+            className={`h-4 w-4 ${isRefreshing ? "animate-spin text-[#CF0A0A]" : ""}`}
+          />
+          <span>
+            {isRefreshing
+              ? "Refreshing feed..."
+              : pullDistance >= 64
+              ? "Release to refresh"
+              : "Pull to refresh"}
+          </span>
+        </div>
       )}
 
-      {/* Sign-in Prompt for Guest Users */}
-      {!isAuthenticated && (
+      {/* Mood Chips + Refresh */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <MoodChips
+            chips={chips}
+            selectedChip={selectedChip}
+            onSelectChip={setSelectedChip}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleRefresh}
+          disabled={isRefreshing || homeQuery.isLoading}
+          className="h-9 w-9 shrink-0 rounded-full text-[#EEEEEE]/60 hover:bg-[#EEEEEE]/10 hover:text-[#EEEEEE]"
+          aria-label="Refresh home feed"
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+          />
+        </Button>
+      </div>
+
+      {/* Connect YouTube Banner for Guests / Unconnected Users */}
+      {!homeQuery.isLoading && !isConnected && (
         <section className="flex flex-col justify-between gap-4 rounded-lg border border-subtle surface-6 p-5 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CF0A0A]/15 text-[#CF0A0A]">
@@ -99,75 +230,60 @@ export default function HomePage() {
             </div>
             <div>
               <h1 className="text-base font-bold text-[#EEEEEE]">
-                Sign in for a personalized feed
+                Connect YouTube for your personalized feed
               </h1>
               <p className="mt-0.5 text-xs text-[#EEEEEE]/60">
-                Connect your Google account to unlock your liked songs, artist
-                releases, mixes, and YouTube playlists.
+                Link your YouTube account in Settings to replace this generic
+                feed with your real YouTube Music recommendations.
               </p>
             </div>
           </div>
           <Button
-            onClick={() => signIn("google")}
+            asChild
             className="shrink-0 rounded-full bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
           >
-            <LogIn className="h-4 w-4" />
-            Sign in with Google
+            <Link href="/settings">
+              <Link2 className="h-4 w-4" />
+              Connect YouTube
+            </Link>
           </Button>
         </section>
       )}
 
-      {/* Listen Again (Local History) */}
-      {history.length > 0 && (
-        <FeedRow
-          title="Listen again"
-          items={history.slice(0, 16)}
-          actionHref="/library"
-          actionLabel="View all"
-        />
+      {/* Feed Shelves */}
+      {homeQuery.isLoading ? (
+        <div className="space-y-8">
+          <FeedRowSkeleton />
+          <FeedRowSkeleton />
+          <FeedRowSkeleton />
+        </div>
+      ) : allSections.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-subtle p-10 text-center text-sm text-[#EEEEEE]/60">
+          No music recommendations available right now. Pull to refresh or check
+          Search.
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {allSections.map((section) => (
+            <FeedRow
+              key={section.id}
+              title={section.title}
+              items={section.items}
+              playlists={section.playlists}
+            />
+          ))}
+        </div>
       )}
 
-      {/* Authenticated Personalized Rows */}
-      {isAuthenticated && (
-        <>
-          <FeedRow
-            title="From your likes"
-            items={feed?.likes}
-            isLoading={feedQuery.isLoading}
-            actionHref="/library"
-            actionLabel="See all"
-          />
-
-          <FeedRow
-            title="New from your artists"
-            items={feed?.newFromArtists}
-            isLoading={feedQuery.isLoading}
-          />
-
-          <FeedRow
-            title="Mixes for you"
-            items={feed?.mixesForYou}
-            isLoading={feedQuery.isLoading}
-          />
-
-          <FeedRow
-            title="Your playlists"
-            playlists={feed?.playlists}
-            isLoading={feedQuery.isLoading}
-            actionHref="/library"
-            actionLabel="Open Library"
-          />
-        </>
-      )}
-
-      {/* Regional Trending Music (Always available as discovery/fallback) */}
-      <FeedRow
-        title="Trending Music"
-        items={feed?.trending}
-        isLoading={feedQuery.isLoading}
-        actionHref="/explore"
-        actionLabel="Explore"
-      />
+      {/* Infinite Scroll Sentinel */}
+      <div ref={loadMoreRef} className="flex justify-center py-4">
+        {homeQuery.isFetchingNextPage && (
+          <div className="flex items-center gap-2 text-xs text-[#EEEEEE]/60">
+            <Loader2 className="h-4 w-4 animate-spin text-[#CF0A0A]" />
+            Loading more shelves...
+          </div>
+        )}
+      </div>
     </div>
   );
 }

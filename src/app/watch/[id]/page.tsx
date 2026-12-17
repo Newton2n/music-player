@@ -29,8 +29,7 @@ export default function WatchPage() {
 
   const { registerWatchSlot } = usePlayerContext();
 
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const currentTrack = usePlayerStore((s) => s.current);
   const mode = usePlayerStore((s) => s.mode);
   const localPlaylists = usePlayerStore((s) => s.localPlaylists);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -38,8 +37,6 @@ export default function WatchPage() {
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
   const setMode = usePlayerStore((s) => s.setMode);
   const saveToLocalPlaylist = usePlayerStore((s) => s.saveToLocalPlaylist);
-
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
 
   const videoQuery = useQuery({
     queryKey: ["youtube", "video", videoId],
@@ -60,7 +57,7 @@ export default function WatchPage() {
     const video = videoQuery.data?.video;
     if (!video) return;
     if (currentTrack?.id !== video.id) {
-      playTrack(video, [video, ...(videoQuery.data?.related ?? [])]);
+      playTrack(video);
     }
   }, [videoQuery.data, currentTrack?.id, playTrack]);
 
@@ -146,7 +143,7 @@ export default function WatchPage() {
               <Button
                 size="sm"
                 onClick={() => {
-                  playTrack(video, [video, ...related]);
+                  playTrack(video);
                   toast.success("Playing now");
                 }}
                 className="rounded-full bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
@@ -227,7 +224,7 @@ export default function WatchPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-2">
             {related.map((item) => (
-              <VideoCard key={item.id} item={item} queueContext={related} />
+              <VideoCard key={item.id} item={item} />
             ))}
           </div>
         )}

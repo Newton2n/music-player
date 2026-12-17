@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { signIn, signOut, useSession } from "next-auth/react";
-import { LogIn, LogOut, User } from "lucide-react";
+import { LogIn, LogOut, Settings, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -24,15 +25,28 @@ export function AuthButton() {
 
   if (!session?.user) {
     return (
-      <Button
-        onClick={() => signIn("google")}
-        size="sm"
-        className="rounded-full font-semibold"
-        aria-label="Sign in with Google"
-      >
-        <LogIn className="h-4 w-4" />
-        <span className="hidden sm:inline">Sign in</span>
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-full text-[#EEEEEE]/70 hover:text-[#EEEEEE]"
+          aria-label="Settings"
+        >
+          <Link href="/settings">
+            <Settings className="h-4 w-4" />
+          </Link>
+        </Button>
+        <Button
+          onClick={() => signIn("google")}
+          size="sm"
+          className="rounded-full font-semibold"
+          aria-label="Sign in with Google"
+        >
+          <LogIn className="h-4 w-4" />
+          <span className="hidden sm:inline">Sign in</span>
+        </Button>
+      </div>
     );
   }
 
@@ -73,9 +87,15 @@ export function AuthButton() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/settings">
+            <Settings className="h-4 w-4" />
+            Settings &amp; YouTube Connect
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem disabled className="text-xs text-muted-foreground">
           <User className="h-3.5 w-3.5" />
-          YouTube Connected
+          Google Signed In
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

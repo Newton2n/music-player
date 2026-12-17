@@ -27,6 +27,8 @@ export interface MediaItem {
   likeCount?: string;
 }
 
+export type Track = MediaItem;
+
 export interface PlaylistSummary {
   id: string;
   kind: "playlist";
@@ -57,15 +59,32 @@ export interface VideoDetailsResponse {
   related: MediaItem[];
 }
 
-export interface FeedResponse {
-  isAuthenticated: boolean;
-  regionCode: string;
-  quotaExceeded?: boolean;
-  likes: MediaItem[];
-  newFromArtists: MediaItem[];
-  mixesForYou: MediaItem[];
-  playlists: PlaylistSummary[];
-  trending: MediaItem[];
+export interface FeedChip {
+  label: string;
+  isSelected: boolean;
+}
+
+export interface FeedSection {
+  id: string;
+  title: string;
+  items: Track[];
+  playlists?: PlaylistSummary[];
+}
+
+export interface HomeFeedResponse {
+  source: "innertube" | "official";
+  isPersonalized: boolean;
+  isConnected: boolean;
+  fallbackReason?: string;
+  chips: FeedChip[];
+  sections: FeedSection[];
+  hasContinuation: boolean;
+  continuationIndex: number;
+}
+
+export interface UpNextResponse {
+  source: "innertube" | "official";
+  items: Track[];
 }
 
 export interface YouTubeApiErrorPayload {

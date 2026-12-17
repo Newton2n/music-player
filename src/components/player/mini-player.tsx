@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export function MiniPlayer() {
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const currentTrack = usePlayerStore((s) => s.current);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
@@ -16,7 +15,6 @@ export function MiniPlayer() {
   const nextTrack = usePlayerStore((s) => s.nextTrack);
   const setExpanded = usePlayerStore((s) => s.setExpanded);
 
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
   const progressPct =
     duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
@@ -43,7 +41,7 @@ export function MiniPlayer() {
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Open Now Playing"
               >
                 <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
@@ -76,7 +74,7 @@ export function MiniPlayer() {
                   {isPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />
                   ) : (
-                    <Play className="h-5 w-5 fill-current ml-0.5" />
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
                   )}
                 </Button>
 

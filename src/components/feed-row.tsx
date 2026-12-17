@@ -71,7 +71,7 @@ export function FeedRow({
               key={item.id}
               type="button"
               onClick={() => {
-                playTrack(item, items);
+                playTrack(item);
                 setExpanded(true);
               }}
               className="group w-36 shrink-0 snap-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:w-44"

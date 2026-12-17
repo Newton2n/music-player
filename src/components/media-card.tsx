@@ -24,17 +24,16 @@ import type { MediaItem, PlaylistSummary } from "@/types/youtube";
 
 interface VideoCardProps {
   item: MediaItem;
-  queueContext?: MediaItem[];
 }
 
-export function VideoCard({ item, queueContext }: VideoCardProps) {
+export function VideoCard({ item }: VideoCardProps) {
   const playTrack = usePlayerStore((s) => s.playTrack);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
   const setExpanded = usePlayerStore((s) => s.setExpanded);
 
   const handlePlay = () => {
-    playTrack(item, queueContext);
+    playTrack(item);
     setExpanded(true);
   };
 
@@ -70,7 +69,7 @@ export function VideoCard({ item, queueContext }: VideoCardProps) {
       <div className="mt-2.5 flex items-start justify-between gap-1.5">
         <Link
           href={`/watch/${item.id}`}
-          onClick={() => playTrack(item, queueContext)}
+          onClick={() => playTrack(item)}
           className="min-w-0 flex-1 focus-visible:outline-none"
         >
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-[#EEEEEE] group-hover:text-[#DC5F00]">

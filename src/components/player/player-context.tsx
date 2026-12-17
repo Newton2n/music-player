@@ -38,7 +38,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [slotRect, setSlotRect] = useState<DOMRect | null>(null);
 
   const mode = usePlayerStore((s) => s.mode);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const current = usePlayerStore((s) => s.current);
   const isExpanded = usePlayerStore((s) => s.isExpanded);
 
   const { isReady, seekTo, seekBy } = useYouTubePlayer(playerContainerRef);
@@ -57,7 +57,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const activeSlot = isExpanded ? sheetSlot : watchSlot;
 
   useEffect(() => {
-    if (!activeSlot || mode !== "video" || currentIndex < 0) {
+    if (!activeSlot || mode !== "video" || !current) {
       setSlotRect(null);
       return;
     }
@@ -78,12 +78,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("resize", updateRect);
       window.removeEventListener("scroll", updateRect);
     };
-  }, [activeSlot, mode, currentIndex]);
+  }, [activeSlot, mode, current]);
 
   const showDockedVideo =
     Boolean(activeSlot && slotRect && slotRect.width > 0) &&
     mode === "video" &&
-    currentIndex >= 0;
+    Boolean(current);
 
   const containerStyle: React.CSSProperties =
     showDockedVideo && slotRect

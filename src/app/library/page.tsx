@@ -29,7 +29,7 @@ export default function LibraryPage() {
   const history = usePlayerStore((s) => s.history);
   const localPlaylists = usePlayerStore((s) => s.localPlaylists);
   const clearHistory = usePlayerStore((s) => s.clearHistory);
-  const playTrack = usePlayerStore((s) => s.playTrack);
+  const playPlaylist = usePlayerStore((s) => s.playPlaylist);
 
   const likedQuery = useQuery({
     queryKey: ["youtube", "liked", "library"],
@@ -103,7 +103,6 @@ export default function LibraryPage() {
                 <VideoCard
                   key={item.id}
                   item={item}
-                  queueContext={likedQuery.data.items}
                 />
               ))}
             </div>
@@ -137,7 +136,7 @@ export default function LibraryPage() {
                     <Button
                       size="sm"
                       className="rounded-full"
-                      onClick={() => playTrack(pl.items[0], pl.items)}
+                      onClick={() => playPlaylist(pl.items, 0)}
                     >
                       <Play className="h-4 w-4" />
                       Play all
@@ -150,7 +149,6 @@ export default function LibraryPage() {
                       <VideoCard
                         key={item.id}
                         item={item}
-                        queueContext={pl.items}
                       />
                     ))}
                   </div>
@@ -209,7 +207,7 @@ export default function LibraryPage() {
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               {history.map((item) => (
-                <VideoCard key={item.id} item={item} queueContext={history} />
+                <VideoCard key={item.id} item={item} />
               ))}
             </div>
           )}

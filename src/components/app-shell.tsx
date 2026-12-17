@@ -10,6 +10,7 @@ import {
   Library,
   ListMusic,
   Search,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -29,13 +30,17 @@ const MOBILE_NAV = [
 const DESKTOP_NAV = [
   ...MOBILE_NAV,
   { href: "/queue", label: "Queue", icon: ListMusic },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [quickQuery, setQuickQuery] = useState("");
-  const queueLength = usePlayerStore((s) => s.queue.length);
+  const userQueueLength = usePlayerStore((s) => s.userQueue.length);
+  const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
+  const autoplay = usePlayerStore((s) => s.autoplay);
+  const queueLength = userQueueLength + (autoplay ? autoplayQueueLength : 0);
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();

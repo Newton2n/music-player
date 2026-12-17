@@ -77,8 +77,10 @@ export function NowPlayingSheet() {
   const [showQueue, setShowQueue] = useState(false);
   const videoSlotRef = useRef<HTMLDivElement | null>(null);
 
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const currentTrack = usePlayerStore((s) => s.current);
+  const userQueueCount = usePlayerStore((s) => s.userQueue.length);
+  const autoplayQueueCount = usePlayerStore((s) => s.autoplayQueue.length);
+  const autoplay = usePlayerStore((s) => s.autoplay);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
@@ -100,8 +102,8 @@ export function NowPlayingSheet() {
   const setExpanded = usePlayerStore((s) => s.setExpanded);
 
   const { seekTo, registerSheetSlot } = usePlayerContext();
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
   const tintColor = useArtworkTint(currentTrack?.thumbnail);
+  const totalUpNext = userQueueCount + (autoplay ? autoplayQueueCount : 0);
 
   useEffect(() => {
     if (isExpanded && mode === "video" && !showQueue) {
@@ -142,7 +144,7 @@ export function NowPlayingSheet() {
           aria-label="Now Playing"
         >
           {/* Top Bar with Song | Video Toggle */}
-          <div className="flex flex-col items-center px-4 pt-3 pb-2">
+          <div className="flex flex-col items-center px-4 pb-2 pt-3">
             <div
               className="mb-3 h-1 w-10 rounded-full bg-[#EEEEEE]/20"
               aria-hidden="true"
@@ -211,7 +213,7 @@ export function NowPlayingSheet() {
             {showQueue ? (
               <div className="flex-1 overflow-y-auto py-2">
                 <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#EEEEEE]/60">
-                  Up Next ({queue.length})
+                  Up Next ({totalUpNext})
                 </h2>
                 <QueueList />
               </div>
@@ -302,7 +304,7 @@ export function NowPlayingSheet() {
                     {isPlaying ? (
                       <Pause className="h-7 w-7 fill-current" />
                     ) : (
-                      <Play className="h-7 w-7 fill-current ml-1" />
+                      <Play className="ml-1 h-7 w-7 fill-current" />
                     )}
                   </Button>
 

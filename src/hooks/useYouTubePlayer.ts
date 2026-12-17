@@ -88,13 +88,16 @@ function loadYouTubeIframeApi(): Promise<YTNamespace> {
   return apiLoadPromise;
 }
 
-export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | null>) {
+export function useYouTubePlayer(
+  containerRef: React.RefObject<HTMLDivElement | null>
+) {
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const loadedVideoIdRef = useRef<string | null>(null);
   const [isReady, setIsReady] = useState(false);
 
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const currentTrack = usePlayerStore((s) => s.current);
+  const autoplay = usePlayerStore((s) => s.autoplay);
+  const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volume = usePlayerStore((s) => s.volume);
   const isMuted = usePlayerStore((s) => s.isMuted);
@@ -102,8 +105,8 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const setProgress = usePlayerStore((s) => s.setProgress);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const prefetchAutoplay = usePlayerStore((s) => s.prefetchAutoplay);
 
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
   const currentTrackId = currentTrack?.id ?? null;
   const repeatRef = useRef(repeat);
   repeatRef.current = repeat;
@@ -111,8 +114,14 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
   const nextTrackRef = useRef(nextTrack);
   nextTrackRef.current = nextTrack;
 
+  // Prefetch autoplay recommendations whenever current track is set and queue is low
+  useEffect(() => {
+    if (currentTrackId && autoplay && autoplayQueueLength < 3) {
+      void prefetchAutoplay(currentTrackId);
+    }
+  }, [currentTrackId, autoplay, autoplayQueueLength, prefetchAutoplay]);
+
   // Initialize the single persistent YT.Player once we have a track ID
-  // (YouTube IFrame API does not reliably fire onReady when videoId is undefined)
   useEffect(() => {
     if (!currentTrackId || playerRef.current) return;
     let cancelled = false;
@@ -181,7 +190,8 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
             const code = event.data;
             if (code === 101 || code === 150) {
               toast.error("Playback restricted by video owner", {
-                description: "This video cannot be played in embedded players. Skipping...",
+                description:
+                  "This video cannot be played in embedded players. Skipping...",
               });
             } else if (code === 100) {
               toast.error("Video unavailable", {
@@ -217,7 +227,7 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
     };
   }, []);
 
-  // Load track when currentTrack changes
+  // Load track when currentTrack changes (single video only via loadVideoById)
   useEffect(() => {
     const player = playerRef.current;
     if (!isReady || !player || !currentTrack) return;
@@ -232,7 +242,7 @@ export function useYouTubePlayer(containerRef: React.RefObject<HTMLDivElement | 
     }
   }, [currentTrack, isPlaying, isReady]);
 
-  // Sync play/pause only when state actually diverges (avoid fighting loadVideoById)
+  // Sync play/pause only when state actually diverges
   useEffect(() => {
     const player = playerRef.current;
     if (!isReady || !player || !currentTrack) return;
