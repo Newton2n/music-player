@@ -5,47 +5,69 @@
 @layer base {
   :root,
   .dark {
-    /* #000000 background */
-    --background: 0 0% 0%;
-    /* #EEEEEE primary text */
-    --foreground: 0 0% 93.3%;
+    /* Core Palette */
+    --color-bg: #000000;
+    --color-fg: #eeeeee;
+    --color-primary: #cf0a0a;
+    --color-secondary: #dc5f00;
 
-    /* Surfaces: #EEEEEE at ~6% / 10% over black */
+    /* Surfaces & Borders (#EEEEEE at 6 / 10 / 14% over #000000) */
+    --surface-6: rgba(238, 238, 238, 0.06);
+    --surface-10: rgba(238, 238, 238, 0.1);
+    --surface-14: rgba(238, 238, 238, 0.14);
+    --text-muted: rgba(238, 238, 238, 0.6);
+
+    /* Spacing Scale (4px base) */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+
+    /* Radii */
+    --radius-artwork: 0.5rem;
+    --radius-chip: 9999px;
+    --radius-sheet: 1.5rem;
+
+    /* Type Scale */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.75rem;
+    --text-2xl: 2.25rem;
+
+    /* Motion */
+    --duration-fast: 150ms;
+    --duration-base: 250ms;
+    --duration-slow: 350ms;
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* shadcn / Radix HSL tokens */
+    --background: 0 0% 0%;
+    --foreground: 0 0% 93.3%;
     --card: 0 0% 6%;
     --card-foreground: 0 0% 93.3%;
-
     --popover: 0 0% 8%;
     --popover-foreground: 0 0% 93.3%;
-
-    /* #CF0A0A primary accent */
     --primary: 0 91% 43%;
     --primary-foreground: 0 0% 93.3%;
-
-    /* #EEEEEE at ~10% */
     --secondary: 0 0% 10%;
     --secondary-foreground: 0 0% 93.3%;
-
-    /* Muted surface & 60% #EEEEEE text */
     --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 58%;
-
-    /* #DC5F00 secondary accent */
+    --muted-foreground: 0 0% 60%;
     --accent: 26 100% 43%;
     --accent-foreground: 0 0% 93.3%;
-
     --destructive: 0 91% 43%;
     --destructive-foreground: 0 0% 93.3%;
-
-    /* #EEEEEE at ~14% opacity */
     --border: 0 0% 14%;
     --input: 0 0% 14%;
-    --ring: 0 91% 43%;
-
+    /* Focus ring in #DC5F00 */
+    --ring: 26 100% 43%;
     --radius: 0.5rem;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
@@ -56,6 +78,19 @@
     color: #eeeeee;
     @apply antialiased;
     overscroll-behavior-y: contain;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 2px solid #dc5f00;
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -88,7 +123,7 @@
     border-color: rgba(238, 238, 238, 0.1);
   }
   .player-blur {
-    background-color: rgba(0, 0, 0, 0.84);
+    background-color: rgba(0, 0, 0, 0.86);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
   }
@@ -98,5 +133,55 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@keyframes melody-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes melody-marquee {
+  0%,
+  15% {
+    transform: translateX(0%);
+  }
+  85%,
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-page-fade {
+  animation: melody-fade-in var(--duration-fast) var(--ease-standard);
+}
+
+.animate-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: melody-marquee 12s linear infinite alternate;
+}
+
+@media (hover: none) {
+  .hover-only-opacity {
+    opacity: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

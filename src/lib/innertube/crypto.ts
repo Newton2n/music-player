@@ -11,7 +11,7 @@ function getEncryptionKey(): Buffer {
       "AUTH_SECRET is required and must be at least 16 characters to encrypt InnerTube credentials."
     );
   }
-  return createHash("sha256").update(`musi-tube-innertube:${secret}`).digest();
+  return createHash("sha256").update(`melody-online-innertube:${secret}`).digest();
 }
 
 export function encryptJson<T>(payload: T): string {

@@ -73,7 +73,7 @@ export function useMediaSession({ seekTo, seekBy }: UseMediaSessionProps) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title,
       artist: currentTrack.artist || currentTrack.channelTitle,
-      album: "Musi Tube",
+      album: "Melody Online",
       artwork: [
         {
           src: currentTrack.thumbnails.default ?? baseThumb,

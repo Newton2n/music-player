@@ -13,7 +13,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 1000 * 60 * 10,
+            staleTime: 1000 * 60 * 5,
             retry: 1,
             refetchOnWindowFocus: false,
           },
@@ -42,7 +42,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider delayDuration={300}>
             {children}
-            <Toaster position="top-center" richColors closeButton />
+            <Toaster
+              position="bottom-center"
+              offset={140}
+              mobileOffset={140}
+              richColors
+              closeButton
+              toastOptions={{
+                style: {
+                  background: "#141414",
+                  border: "1px solid rgba(238, 238, 238, 0.14)",
+                  color: "#EEEEEE",
+                },
+              }}
+            />
           </TooltipProvider>
         </QueryClientProvider>
       </ThemeProvider>

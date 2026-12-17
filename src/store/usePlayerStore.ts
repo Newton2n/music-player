@@ -15,7 +15,42 @@ export interface LocalPlaylist {
 
 const MAX_HISTORY = 100;
 const MAX_PLAYED_IDS = 100;
+const MAX_RECENT_SEARCHES = 10;
 const AUTOPLAY_LOW_WATERMARK = 3;
+
+export const STORAGE_KEY = "melody-online-player-v1";
+const LEGACY_STORAGE_KEYS = ["musi-tube-player-v2", "musi-tube-player-v1"];
+
+function migrateLegacyStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    if (!localStorage.getItem(STORAGE_KEY)) {
+      for (const oldKey of LEGACY_STORAGE_KEYS) {
+        const legacyValue = localStorage.getItem(oldKey);
+        if (legacyValue) {
+          localStorage.setItem(STORAGE_KEY, legacyValue);
+          break;
+        }
+      }
+    }
+    for (const oldKey of LEGACY_STORAGE_KEYS) {
+      localStorage.removeItem(oldKey);
+    }
+    if ("indexedDB" in window && typeof indexedDB.databases === "function") {
+      void indexedDB.databases().then((dbs) => {
+        for (const db of dbs) {
+          if (db.name && /musi[-_]?tube/i.test(db.name)) {
+            indexedDB.deleteDatabase(db.name);
+          }
+        }
+      });
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+}
+
+migrateLegacyStorage();
 
 function pushHistory(history: Track[], track: Track): Track[] {
   const filtered = history.filter((item) => item.id !== track.id);
@@ -33,10 +68,14 @@ interface PlayerState {
   userQueue: Track[];
   autoplayQueue: Track[];
   playedIds: string[];
+  likedIds: string[];
+  recentSearches: string[];
   autoplay: boolean;
   isFetchingAutoplay: boolean;
+  hasPlayedOnce: boolean;
 
   isPlaying: boolean;
+  isBuffering: boolean;
   currentTime: number;
   duration: number;
   volume: number;
@@ -44,6 +83,7 @@ interface PlayerState {
   repeat: RepeatMode;
   shuffle: boolean;
   mode: PlaybackMode;
+  defaultAudioOnly: boolean;
   isExpanded: boolean;
   localPlaylists: LocalPlaylist[];
 
@@ -52,6 +92,7 @@ interface PlayerState {
   addToQueue: (track: Track) => void;
   playNextInQueue: (track: Track) => void;
   removeFromUserQueue: (index: number) => void;
+  insertIntoUserQueue: (index: number, track: Track) => void;
   reorderUserQueue: (fromIndex: number, toIndex: number) => void;
   playFromUserQueue: (index: number) => void;
   playFromAutoplayQueue: (index: number) => void;
@@ -62,8 +103,13 @@ interface PlayerState {
   prefetchAutoplay: (seedVideoId?: string) => Promise<void>;
   setAutoplay: (enabled: boolean) => void;
   toggleAutoplay: () => void;
+  toggleLike: (track: Track) => boolean;
+  addRecentSearch: (query: string) => void;
+  removeRecentSearch: (query: string) => void;
+  clearRecentSearches: () => void;
 
   setIsPlaying: (playing: boolean) => void;
+  setIsBuffering: (buffering: boolean) => void;
   setProgress: (currentTime: number, duration?: number) => void;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
@@ -71,8 +117,10 @@ interface PlayerState {
   toggleShuffle: () => void;
   setMode: (mode: PlaybackMode) => void;
   toggleMode: () => void;
+  setDefaultAudioOnly: (enabled: boolean) => void;
   setExpanded: (expanded: boolean) => void;
-  saveToLocalPlaylist: (playlistId: string, track: Track) => void;
+  saveToLocalPlaylist: (playlistId: string, track: Track) => boolean;
+  removeFromLocalPlaylist: (playlistId: string, trackId: string) => void;
   createLocalPlaylist: (name: string, initialTrack?: Track) => string;
   clearHistory: () => void;
 }
@@ -85,10 +133,14 @@ export const usePlayerStore = create<PlayerState>()(
       userQueue: [],
       autoplayQueue: [],
       playedIds: [],
+      likedIds: [],
+      recentSearches: [],
       autoplay: true,
       isFetchingAutoplay: false,
+      hasPlayedOnce: false,
 
       isPlaying: false,
+      isBuffering: false,
       currentTime: 0,
       duration: 0,
       volume: 85,
@@ -96,6 +148,7 @@ export const usePlayerStore = create<PlayerState>()(
       repeat: "off",
       shuffle: false,
       mode: "audio",
+      defaultAudioOnly: true,
       isExpanded: false,
       localPlaylists: [{ id: "favorites", name: "Saved Mix", items: [] }],
 
@@ -112,9 +165,12 @@ export const usePlayerStore = create<PlayerState>()(
           history: nextHistory,
           autoplayQueue: [],
           playedIds: nextPlayedIds,
+          hasPlayedOnce: true,
           isPlaying: true,
+          isBuffering: true,
           currentTime: 0,
           duration: track.durationSeconds ?? 0,
+          mode: state.defaultAudioOnly ? "audio" : state.mode,
         });
 
         if (state.autoplay) {
@@ -141,7 +197,9 @@ export const usePlayerStore = create<PlayerState>()(
           userQueue: remaining,
           autoplayQueue: [],
           playedIds: nextPlayedIds,
+          hasPlayedOnce: true,
           isPlaying: true,
+          isBuffering: true,
           currentTime: 0,
           duration: selected.durationSeconds ?? 0,
         });
@@ -178,6 +236,14 @@ export const usePlayerStore = create<PlayerState>()(
         });
       },
 
+      insertIntoUserQueue: (index, track) => {
+        const state = get();
+        const next = [...state.userQueue];
+        const clamped = Math.max(0, Math.min(index, next.length));
+        next.splice(clamped, 0, track);
+        set({ userQueue: next });
+      },
+
       reorderUserQueue: (fromIndex, toIndex) => {
         const state = get();
         if (
@@ -209,7 +275,9 @@ export const usePlayerStore = create<PlayerState>()(
           history: nextHistory,
           userQueue: nextUserQueue,
           playedIds: pushPlayedId(state.playedIds, selected.id),
+          hasPlayedOnce: true,
           isPlaying: true,
+          isBuffering: true,
           currentTime: 0,
           duration: selected.durationSeconds ?? 0,
         });
@@ -233,7 +301,9 @@ export const usePlayerStore = create<PlayerState>()(
           history: nextHistory,
           autoplayQueue: nextAutoplay,
           playedIds: pushPlayedId(state.playedIds, selected.id),
+          hasPlayedOnce: true,
           isPlaying: true,
+          isBuffering: true,
           currentTime: 0,
           duration: selected.durationSeconds ?? 0,
         });
@@ -262,7 +332,6 @@ export const usePlayerStore = create<PlayerState>()(
         const state = get();
         if (!state.current) return null;
 
-        // 1. User-queued tracks always play first
         if (state.userQueue.length > 0) {
           const [nextItem, ...restUser] = state.userQueue;
           const nextHistory = pushHistory(state.history, state.current);
@@ -272,6 +341,7 @@ export const usePlayerStore = create<PlayerState>()(
             userQueue: restUser,
             playedIds: pushPlayedId(state.playedIds, nextItem.id),
             isPlaying: true,
+            isBuffering: true,
             currentTime: 0,
             duration: nextItem.durationSeconds ?? 0,
           });
@@ -285,7 +355,6 @@ export const usePlayerStore = create<PlayerState>()(
           return nextItem;
         }
 
-        // 2. Autoplay recommendations
         if (state.autoplay && state.autoplayQueue.length > 0) {
           let pickIndex = 0;
           if (state.shuffle && state.autoplayQueue.length > 1) {
@@ -303,6 +372,7 @@ export const usePlayerStore = create<PlayerState>()(
             autoplayQueue: restAutoplay,
             playedIds: pushPlayedId(state.playedIds, nextItem.id),
             isPlaying: true,
+            isBuffering: true,
             currentTime: 0,
             duration: nextItem.durationSeconds ?? 0,
           });
@@ -313,13 +383,12 @@ export const usePlayerStore = create<PlayerState>()(
           return nextItem;
         }
 
-        // 3. Repeat current track if repeat === "all" and nothing else is queued
         if (state.repeat === "all") {
           set({ isPlaying: true, currentTime: 0 });
           return state.current;
         }
 
-        set({ isPlaying: false });
+        set({ isPlaying: false, isBuffering: false });
         return null;
       },
 
@@ -343,6 +412,7 @@ export const usePlayerStore = create<PlayerState>()(
           history: restHistory,
           userQueue: nextUserQueue,
           isPlaying: true,
+          isBuffering: true,
           currentTime: 0,
           duration: previous.durationSeconds ?? 0,
         });
@@ -404,7 +474,10 @@ export const usePlayerStore = create<PlayerState>()(
         set({ autoplay });
         if (autoplay) {
           const state = get();
-          if (state.current && state.autoplayQueue.length < AUTOPLAY_LOW_WATERMARK) {
+          if (
+            state.current &&
+            state.autoplayQueue.length < AUTOPLAY_LOW_WATERMARK
+          ) {
             void state.prefetchAutoplay(state.current.id);
           }
         }
@@ -415,7 +488,38 @@ export const usePlayerStore = create<PlayerState>()(
         get().setAutoplay(next);
       },
 
+      toggleLike: (track) => {
+        const state = get();
+        const isLiked = state.likedIds.includes(track.id);
+        const nextLikedIds = isLiked
+          ? state.likedIds.filter((id) => id !== track.id)
+          : [track.id, ...state.likedIds];
+        set({ likedIds: nextLikedIds });
+        return !isLiked;
+      },
+
+      addRecentSearch: (query) => {
+        const trimmed = query.trim();
+        if (!trimmed) return;
+        set((state) => ({
+          recentSearches: [
+            trimmed,
+            ...state.recentSearches.filter(
+              (q) => q.toLowerCase() !== trimmed.toLowerCase()
+            ),
+          ].slice(0, MAX_RECENT_SEARCHES),
+        }));
+      },
+
+      removeRecentSearch: (query) =>
+        set((state) => ({
+          recentSearches: state.recentSearches.filter((q) => q !== query),
+        })),
+
+      clearRecentSearches: () => set({ recentSearches: [] }),
+
       setIsPlaying: (isPlaying) => set({ isPlaying }),
+      setIsBuffering: (isBuffering) => set({ isBuffering }),
 
       setProgress: (currentTime, duration) =>
         set((state) => ({
@@ -448,15 +552,35 @@ export const usePlayerStore = create<PlayerState>()(
       toggleMode: () =>
         set((state) => ({ mode: state.mode === "video" ? "audio" : "video" })),
 
+      setDefaultAudioOnly: (defaultAudioOnly) =>
+        set({
+          defaultAudioOnly,
+          mode: defaultAudioOnly ? "audio" : get().mode,
+        }),
+
       setExpanded: (isExpanded) => set({ isExpanded }),
 
-      saveToLocalPlaylist: (playlistId, track) =>
+      saveToLocalPlaylist: (playlistId, track) => {
+        const state = get();
+        const target = state.localPlaylists.find((pl) => pl.id === playlistId);
+        if (!target || target.items.some((item) => item.id === track.id)) {
+          return false;
+        }
+        set({
+          localPlaylists: state.localPlaylists.map((pl) =>
+            pl.id === playlistId ? { ...pl, items: [track, ...pl.items] } : pl
+          ),
+        });
+        return true;
+      },
+
+      removeFromLocalPlaylist: (playlistId, trackId) =>
         set((state) => ({
-          localPlaylists: state.localPlaylists.map((pl) => {
-            if (pl.id !== playlistId) return pl;
-            if (pl.items.some((item) => item.id === track.id)) return pl;
-            return { ...pl, items: [track, ...pl.items] };
-          }),
+          localPlaylists: state.localPlaylists.map((pl) =>
+            pl.id === playlistId
+              ? { ...pl, items: pl.items.filter((i) => i.id !== trackId) }
+              : pl
+          ),
         })),
 
       createLocalPlaylist: (name, initialTrack) => {
@@ -473,19 +597,23 @@ export const usePlayerStore = create<PlayerState>()(
       clearHistory: () => set({ history: [], playedIds: [] }),
     }),
     {
-      name: "musi-tube-player-v2",
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         current: state.current,
         userQueue: state.userQueue,
         autoplayQueue: state.autoplayQueue,
         playedIds: state.playedIds,
+        likedIds: state.likedIds,
+        recentSearches: state.recentSearches,
         autoplay: state.autoplay,
+        hasPlayedOnce: state.hasPlayedOnce,
         volume: state.volume,
         isMuted: state.isMuted,
         repeat: state.repeat,
         shuffle: state.shuffle,
         mode: state.mode,
+        defaultAudioOnly: state.defaultAudioOnly,
         history: state.history,
         localPlaylists: state.localPlaylists,
       }),

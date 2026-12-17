@@ -3,16 +3,20 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Loader2, Search as SearchIcon, X } from "lucide-react";
+import { Clock, Loader2, Search as SearchIcon, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   MediaCardSkeleton,
   PlaylistCard,
   VideoCard,
 } from "@/components/media-card";
 import { fetchApiJson } from "@/lib/youtube-client";
-import type { MediaItem, SearchPageResult } from "@/types/youtube";
+import { usePlayerStore } from "@/store/usePlayerStore";
+import type { MediaItem, PlaylistSummary, SearchPageResult } from "@/types/youtube";
 
 type SearchFilter = "music" | "long-mixes" | "playlist";
 
@@ -34,7 +38,17 @@ function SearchPageContent() {
   const [filter, setFilter] = useState<SearchFilter>(initialFilter);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const recentSearches = usePlayerStore((s) => s.recentSearches);
+  const addRecentSearch = usePlayerStore((s) => s.addRecentSearch);
+  const removeRecentSearch = usePlayerStore((s) => s.removeRecentSearch);
+  const clearRecentSearches = usePlayerStore((s) => s.clearRecentSearches);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     const q = searchParams.get("q") ?? "";
@@ -87,7 +101,7 @@ function SearchPageContent() {
           searchQuery.hasNextPage &&
           !searchQuery.isFetchingNextPage
         ) {
-          searchQuery.fetchNextPage();
+          void searchQuery.fetchNextPage();
         }
       },
       { rootMargin: "200px" }
@@ -102,13 +116,20 @@ function SearchPageContent() {
     setInputValue(trimmed);
     setActiveQuery(trimmed);
     if (trimmed) {
+      addRecentSearch(trimmed);
       router.replace(
         `/search?q=${encodeURIComponent(trimmed)}&filter=${filter}`
       );
+    } else {
+      router.replace("/search");
     }
   };
 
   const allItems = searchQuery.data?.pages.flatMap((p) => p.items) ?? [];
+  const songs = allItems.filter((i): i is MediaItem => i.kind === "video");
+  const playlists = allItems.filter(
+    (i): i is PlaylistSummary => i.kind === "playlist"
+  );
 
   return (
     <div className="space-y-6">
@@ -119,21 +140,21 @@ function SearchPageContent() {
             submitSearch(inputValue);
           }}
           className="relative flex items-center"
+          role="search"
         >
           <SearchIcon className="pointer-events-none absolute left-4 h-4 w-4 text-[#EEEEEE]/60" />
           <Input
+            ref={inputRef}
             value={inputValue}
             onFocus={() => setShowSuggestions(true)}
-            onBlur={() => {
-              window.setTimeout(() => setShowSuggestions(false), 180);
-            }}
+            onBlur={() => window.setTimeout(() => setShowSuggestions(false), 180)}
             onChange={(e) => {
               setInputValue(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="Search songs, artists, albums, playlists..."
+            placeholder="Search songs, artists, albums..."
             aria-label="Search music"
-            className="h-12 rounded-lg border-subtle surface-6 pl-11 pr-20 text-base text-[#EEEEEE]"
+            className="h-12 rounded-full border-subtle surface-6 pl-11 pr-12 text-base text-[#EEEEEE] placeholder:text-[#EEEEEE]/50 focus-visible:ring-[#DC5F00]"
           />
           {inputValue && (
             <button
@@ -141,37 +162,30 @@ function SearchPageContent() {
               onClick={() => {
                 setInputValue("");
                 setActiveQuery("");
+                inputRef.current?.focus();
+                router.replace("/search");
               }}
-              className="absolute right-14 rounded-full p-1 text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+              className="absolute right-1 flex h-11 w-11 items-center justify-center rounded-full text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
             </button>
           )}
-          <Button
-            type="submit"
-            size="sm"
-            className="absolute right-2 rounded-lg bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
-          >
-            Go
-          </Button>
         </form>
 
+        {/* Suggestions Dropdown */}
         {showSuggestions &&
-          suggestionsQuery.data?.suggestions &&
-          suggestionsQuery.data.suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-lg border border-subtle bg-[#0e0e0e] p-1">
-              {suggestionsQuery.data.suggestions.map((suggestion) => (
+          (suggestionsQuery.data?.suggestions?.length ?? 0) > 0 && (
+            <div className="absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-lg border border-subtle bg-[#0d0d0d]">
+              {suggestionsQuery.data!.suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    submitSearch(suggestion);
-                  }}
-                  className="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-[#EEEEEE] hover:surface-10"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => submitSearch(suggestion)}
+                  className="flex min-h-[44px] w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
                 >
-                  <SearchIcon className="h-3.5 w-3.5 text-[#EEEEEE]/60" />
+                  <SearchIcon className="h-3.5 w-3.5 text-[#EEEEEE]/50" />
                   <span className="truncate">{suggestion}</span>
                 </button>
               ))}
@@ -180,32 +194,88 @@ function SearchPageContent() {
       </div>
 
       {/* Music Filter Chips */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={`rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors ${
-              filter === f.id
-                ? "border-[#DC5F00] bg-[#DC5F00] text-[#EEEEEE]"
-                : "border-subtle surface-6 text-[#EEEEEE]/70 hover:text-[#EEEEEE]"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div
+        role="group"
+        aria-label="Search type filters"
+        className="flex flex-wrap justify-center gap-2"
+      >
+        {FILTERS.map((f) => {
+          const active = filter === f.id;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setFilter(f.id);
+                if (activeQuery) {
+                  router.replace(
+                    `/search?q=${encodeURIComponent(activeQuery)}&filter=${f.id}`
+                  );
+                }
+              }}
+              className={`min-h-[44px] rounded-full border px-4 py-2 text-xs font-semibold transition active:scale-[0.97] ${
+                active
+                  ? "border-[#DC5F00] bg-[#DC5F00] text-[#EEEEEE]"
+                  : "border-subtle surface-6 text-[#EEEEEE]/70 hover:border-[#DC5F00]/60 hover:text-[#EEEEEE]"
+              }`}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       {!activeQuery ? (
-        <div className="rounded-lg border border-dashed border-subtle p-12 text-center">
-          <SearchIcon className="mx-auto h-9 w-9 text-[#EEEEEE]/40" />
-          <h2 className="mt-3 text-base font-semibold text-[#EEEEEE]">
-            Search Musi Tube
-          </h2>
-          <p className="mt-1 text-xs text-[#EEEEEE]/60">
-            Find songs, official audio, long mixes, and music playlists.
-          </p>
+        <div className="mx-auto max-w-2xl space-y-6">
+          {recentSearches.length > 0 ? (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#EEEEEE]/60">
+                  Recent searches
+                </h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearRecentSearches}
+                  className="h-11 rounded-full text-xs text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear all
+                </Button>
+              </div>
+              <div className="space-y-1.5">
+                {recentSearches.map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-center justify-between rounded-lg border border-subtle surface-6 px-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => submitSearch(item)}
+                      className="flex min-h-[44px] flex-1 items-center gap-3 px-2 text-left text-sm text-[#EEEEEE]"
+                    >
+                      <Clock className="h-4 w-4 text-[#EEEEEE]/50" />
+                      <span className="truncate">{item}</span>
+                    </button>
+                    <IconButton
+                      onClick={() => removeRecentSearch(item)}
+                      aria-label={`Remove ${item} from recent searches`}
+                      className="text-[#EEEEEE]/50"
+                    >
+                      <X className="h-4 w-4" />
+                    </IconButton>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <EmptyState
+              icon={SearchIcon}
+              title="Search Melody Online"
+              description="Find songs, official audio, long mixes, and playlists."
+            />
+          )}
         </div>
       ) : searchQuery.isLoading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -213,34 +283,61 @@ function SearchPageContent() {
             <MediaCardSkeleton key={i} />
           ))}
         </div>
+      ) : searchQuery.isError ? (
+        <ErrorState
+          title="Couldn't load search results"
+          description="Check your connection and try again."
+          onRetry={() => void searchQuery.refetch()}
+        />
       ) : allItems.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-subtle p-10 text-center text-sm text-[#EEEEEE]/60">
-          No music results found for &ldquo;{activeQuery}&rdquo;.
-        </div>
+        <EmptyState
+          icon={SearchIcon}
+          title="No results found"
+          description={`Nothing matched "${activeQuery}". Try another artist or song title.`}
+          actionLabel="Clear search"
+          onAction={() => submitSearch("")}
+        />
       ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {allItems.map((item, idx) =>
-              item.kind === "playlist" ? (
-                <PlaylistCard key={`${item.id}-${idx}`} playlist={item} />
-              ) : (
-                <VideoCard
-                  key={`${item.id}-${idx}`}
-                  item={item}
-                />
-              )
-            )}
-          </div>
+        <div className="space-y-8">
+          {songs.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold tracking-tight text-[#EEEEEE]">
+                Songs
+              </h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {songs.map((item, idx) => (
+                  <VideoCard
+                    key={`${item.id}-${idx}`}
+                    item={item}
+                    priority={idx < 4}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {playlists.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold tracking-tight text-[#EEEEEE]">
+                Playlists
+              </h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {playlists.map((pl, idx) => (
+                  <PlaylistCard key={`${pl.id}-${idx}`} playlist={pl} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <div ref={loadMoreRef} className="flex justify-center py-6">
             {searchQuery.isFetchingNextPage && (
-              <div className="flex items-center gap-2 text-xs text-[#EEEEEE]/60">
+              <div className="flex items-center gap-2 text-sm text-[#EEEEEE]/60">
                 <Loader2 className="h-4 w-4 animate-spin text-[#CF0A0A]" />
                 Loading more...
               </div>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -18,11 +18,22 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Infinity as InfinityIcon, Loader2, Play, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { motion, type PanInfo } from "framer-motion";
+import {
+  GripVertical,
+  Infinity as InfinityIcon,
+  ListMusic,
+  Loader2,
+  Play,
+  SkipForward,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { IconButton } from "@/components/ui/icon-button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { Track } from "@/types/youtube";
-import { formatDuration } from "@/lib/utils";
+import { formatDuration, triggerHaptic } from "@/lib/utils";
 
 interface SortableUserQueueRowProps {
   item: Track;
@@ -53,17 +64,30 @@ function SortableUserQueueRow({
     opacity: isDragging ? 0.6 : 1,
   };
 
+  const handleSwipeRemove = (
+    _: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (info.offset.x < -90 || info.velocity.x < -500) {
+      onRemove();
+    }
+  };
+
   return (
-    <div
+    <motion.div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2.5 rounded-lg border border-subtle surface-6 p-2 transition hover:border-[#DC5F00]/40"
+      drag="x"
+      dragConstraints={{ left: -120, right: 0 }}
+      dragElastic={0.1}
+      onDragEnd={handleSwipeRemove}
+      className="flex items-center gap-2 rounded-lg border border-subtle surface-6 p-1.5 transition hover:border-[#DC5F00]/40"
     >
       <button
         type="button"
         {...attributes}
         {...listeners}
-        className="cursor-grab touch-none rounded-lg p-1.5 text-[#EEEEEE]/50 hover:text-[#EEEEEE] active:cursor-grabbing"
+        className="flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-[#EEEEEE]/50 hover:text-[#EEEEEE] active:cursor-grabbing"
         aria-label={`Reorder ${item.title}`}
       >
         <GripVertical className="h-4 w-4" />
@@ -72,9 +96,9 @@ function SortableUserQueueRow({
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.99]"
       >
-        <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-md bg-[#EEEEEE]/10">
+        <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
           <Image
             src={item.thumbnail}
             alt={item.title}
@@ -96,16 +120,14 @@ function SortableUserQueueRow({
         </div>
       </button>
 
-      <Button
-        variant="ghost"
-        size="icon"
+      <IconButton
         onClick={onRemove}
-        className="h-8 w-8 shrink-0 rounded-full text-[#EEEEEE]/50 hover:text-[#CF0A0A]"
         aria-label={`Remove ${item.title} from queue`}
+        className="text-[#EEEEEE]/50 hover:text-[#CF0A0A]"
       >
         <Trash2 className="h-4 w-4" />
-      </Button>
-    </div>
+      </IconButton>
+    </motion.div>
   );
 }
 
@@ -118,9 +140,11 @@ export function QueueList() {
   const toggleAutoplay = usePlayerStore((s) => s.toggleAutoplay);
   const playFromUserQueue = usePlayerStore((s) => s.playFromUserQueue);
   const removeFromUserQueue = usePlayerStore((s) => s.removeFromUserQueue);
+  const insertIntoUserQueue = usePlayerStore((s) => s.insertIntoUserQueue);
   const reorderUserQueue = usePlayerStore((s) => s.reorderUserQueue);
   const playFromAutoplayQueue = usePlayerStore((s) => s.playFromAutoplayQueue);
   const removeFromAutoplayQueue = usePlayerStore((s) => s.removeFromAutoplayQueue);
+  const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -140,11 +164,27 @@ export function QueueList() {
     }
   };
 
+  const handleRemoveUserItem = (item: Track, index: number) => {
+    triggerHaptic();
+    removeFromUserQueue(index);
+    toast("Removed from queue", {
+      description: item.title,
+      action: {
+        label: "Undo",
+        onClick: () => insertIntoUserQueue(index, item),
+      },
+    });
+  };
+
   if (!current && userQueue.length === 0 && autoplayQueue.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-subtle p-8 text-center text-sm text-[#EEEEEE]/60">
-        Nothing playing right now. Pick a song to start your radio.
-      </div>
+      <EmptyState
+        icon={ListMusic}
+        title="Nothing here yet"
+        description="Pick a song to start listening and build your queue."
+        actionLabel="Explore music"
+        actionHref="/"
+      />
     );
   }
 
@@ -157,7 +197,7 @@ export function QueueList() {
             Now Playing
           </p>
           <div className="flex items-center gap-3 rounded-lg border border-[#CF0A0A]/60 bg-[#CF0A0A]/10 p-2.5">
-            <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-md bg-[#EEEEEE]/10">
+            <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
               <Image
                 src={current.thumbnail}
                 alt={current.title}
@@ -184,7 +224,7 @@ export function QueueList() {
         </div>
       )}
 
-      {/* User Queue (drag-and-drop) */}
+      {/* User Queue (drag-and-drop + swipe to remove) */}
       {userQueue.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-wider text-[#EEEEEE]/60">
@@ -206,7 +246,7 @@ export function QueueList() {
                     item={item}
                     index={idx}
                     onSelect={() => playFromUserQueue(idx)}
-                    onRemove={() => removeFromUserQueue(idx)}
+                    onRemove={() => handleRemoveUserItem(item, idx)}
                   />
                 ))}
               </div>
@@ -232,8 +272,11 @@ export function QueueList() {
             type="button"
             role="switch"
             aria-checked={autoplay}
-            onClick={toggleAutoplay}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            onClick={() => {
+              triggerHaptic();
+              toggleAutoplay();
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC5F00] ${
               autoplay
                 ? "border-[#CF0A0A] bg-[#CF0A0A]"
                 : "border-subtle bg-[#EEEEEE]/15"
@@ -241,7 +284,7 @@ export function QueueList() {
             aria-label="Toggle Autoplay"
           >
             <span
-              className={`pointer-events-none block h-4 w-4 rounded-full bg-[#EEEEEE] transition-transform ${
+              className={`pointer-events-none block h-5 w-5 rounded-full bg-[#EEEEEE] transition-transform ${
                 autoplay ? "translate-x-6" : "translate-x-1"
               }`}
             />
@@ -249,12 +292,12 @@ export function QueueList() {
         </div>
 
         {!autoplay ? (
-          <p className="rounded-lg border border-dashed border-subtle p-4 text-xs text-[#EEEEEE]/50">
+          <p className="rounded-lg border border-dashed border-subtle p-4 text-xs text-[#EEEEEE]/60">
             Autoplay is off. Turn it on to keep playing similar music when your
             queue ends.
           </p>
         ) : autoplayQueue.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-subtle p-4 text-xs text-[#EEEEEE]/50">
+          <p className="rounded-lg border border-dashed border-subtle p-4 text-xs text-[#EEEEEE]/60">
             {isFetchingAutoplay
               ? "Finding similar tracks..."
               : "Recommendations will appear here as you listen."}
@@ -264,14 +307,14 @@ export function QueueList() {
             {autoplayQueue.map((item, idx) => (
               <div
                 key={`auto-${item.id}-${idx}`}
-                className="flex items-center gap-2.5 rounded-lg border border-subtle surface-6 p-2 transition hover:border-[#DC5F00]/40"
+                className="flex items-center gap-2 rounded-lg border border-subtle surface-6 p-1.5 transition hover:border-[#DC5F00]/40"
               >
                 <button
                   type="button"
                   onClick={() => playFromAutoplayQueue(idx)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 pl-2 text-left active:scale-[0.99]"
                 >
-                  <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-md bg-[#EEEEEE]/10">
+                  <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
                     <Image
                       src={item.thumbnail}
                       alt={item.title}
@@ -293,15 +336,29 @@ export function QueueList() {
                   </div>
                 </button>
 
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeFromAutoplayQueue(idx)}
-                  className="h-8 w-8 shrink-0 rounded-full text-[#EEEEEE]/50 hover:text-[#CF0A0A]"
+                <IconButton
+                  onClick={() => {
+                    triggerHaptic();
+                    removeFromAutoplayQueue(idx);
+                    playNextInQueue(item);
+                    toast.success("Playing next", { description: item.title });
+                  }}
+                  aria-label={`Play ${item.title} next`}
+                  className="text-[#EEEEEE]/60 hover:text-[#DC5F00]"
+                >
+                  <SkipForward className="h-4 w-4" />
+                </IconButton>
+
+                <IconButton
+                  onClick={() => {
+                    triggerHaptic();
+                    removeFromAutoplayQueue(idx);
+                  }}
                   aria-label={`Remove ${item.title} from autoplay`}
+                  className="text-[#EEEEEE]/50 hover:text-[#CF0A0A]"
                 >
                   <Trash2 className="h-4 w-4" />
-                </Button>
+                </IconButton>
               </div>
             ))}
           </div>

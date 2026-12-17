@@ -103,6 +103,7 @@ export function useYouTubePlayer(
   const isMuted = usePlayerStore((s) => s.isMuted);
   const repeat = usePlayerStore((s) => s.repeat);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
+  const setIsBuffering = usePlayerStore((s) => s.setIsBuffering);
   const setProgress = usePlayerStore((s) => s.setProgress);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
   const prefetchAutoplay = usePlayerStore((s) => s.prefetchAutoplay);
@@ -130,7 +131,7 @@ export function useYouTubePlayer(
       if (cancelled || !containerRef.current || playerRef.current) return;
 
       const playerTarget = document.createElement("div");
-      playerTarget.id = "musi-tube-yt-iframe";
+      playerTarget.id = "melody-online-yt-iframe";
       containerRef.current.innerHTML = "";
       containerRef.current.appendChild(playerTarget);
 
@@ -171,13 +172,18 @@ export function useYouTubePlayer(
 
             if (event.data === YTState.PLAYING) {
               setIsPlaying(true);
+              setIsBuffering(false);
               const dur = event.target.getDuration();
               if (dur > 0) {
                 setProgress(event.target.getCurrentTime(), dur);
               }
+            } else if (event.data === YTState.BUFFERING) {
+              setIsBuffering(true);
             } else if (event.data === YTState.PAUSED) {
               setIsPlaying(false);
+              setIsBuffering(false);
             } else if (event.data === YTState.ENDED) {
+              setIsBuffering(false);
               if (repeatRef.current === "one") {
                 event.target.seekTo(0, true);
                 event.target.playVideo();
