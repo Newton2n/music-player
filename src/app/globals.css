@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* #EAEFEF background */
+    --background: 180 14% 93%;
+    /* #25343F foreground text */
+    --foreground: 205 26% 20%;
+
+    /* Elevated light card surface */
+    --card: 180 20% 97%;
+    --card-foreground: 205 26% 20%;
+
+    --popover: 180 20% 97%;
+    --popover-foreground: 205 26% 20%;
+
+    /* #FF9B51 accent primary */
+    --primary: 25 100% 66%;
+    --primary-foreground: 205 30% 14%;
+
+    /* #BFC9D1 muted/secondary surface */
+    --secondary: 207 17% 84%;
+    --secondary-foreground: 205 26% 20%;
+
+    --muted: 207 17% 85%;
+    --muted-foreground: 205 16% 42%;
+
+    /* #FF9B51 accent */
+    --accent: 25 100% 66%;
+    --accent-foreground: 205 30% 14%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+
+    /* #BFC9D1 border */
+    --border: 207 17% 78%;
+    --input: 207 17% 78%;
+    --ring: 25 100% 66%;
+
+    --radius: 1rem;
+  }
+
+  .dark {
+    /* #25343F base dark background */
+    --background: 205 26% 20%;
+    /* #EAEFEF foreground text */
+    --foreground: 180 14% 93%;
+
+    /* Slightly lighter slate surface for cards */
+    --card: 205 26% 24%;
+    --card-foreground: 180 14% 93%;
+
+    --popover: 205 26% 23%;
+    --popover-foreground: 180 14% 93%;
+
+    /* #FF9B51 accent primary */
+    --primary: 25 100% 66%;
+    --primary-foreground: 205 30% 12%;
+
+    --secondary: 205 22% 28%;
+    --secondary-foreground: 180 14% 93%;
+
+    --muted: 205 22% 27%;
+    /* #BFC9D1 secondary text */
+    --muted-foreground: 207 17% 78%;
+
+    --accent: 25 100% 66%;
+    --accent-foreground: 205 30% 12%;
+
+    --destructive: 0 68% 55%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 205 20% 32%;
+    --input: 205 20% 32%;
+    --ring: 25 100% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    @apply bg-background text-foreground antialiased;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Custom subtle scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground));
+  }
+}
+
+@layer utilities {
+  .glass-surface {
+    @apply bg-card/80 backdrop-blur-xl supports-[backdrop-filter]:bg-card/70;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
