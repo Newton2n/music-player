@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { auth } from "@/auth";
 import { Providers } from "@/components/providers";
 import { PlayerProvider } from "@/components/player/player-context";
 import { AppShell } from "@/components/app-shell";
@@ -13,23 +14,42 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Musi Tube",
-    template: "%s | Musi Tube",
+    default: "Melody Online",
+    template: "%s | Melody Online",
   },
   description:
-    "Audio-first YouTube Music PWA with background playback, Song/Video toggle, and lock-screen controls.",
+    "Your music, online. Audio-first streaming PWA with background playback, Song/Video toggle, and lock-screen controls.",
+  applicationName: "Melody Online",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black",
-    title: "Musi Tube",
+    statusBarStyle: "black-translucent",
+    title: "Melody Online",
+  },
+  openGraph: {
+    title: "Melody Online",
+    description:
+      "Your music, online. Audio-first streaming PWA with background playback and lock-screen controls.",
+    type: "website",
+    images: [{ url: "/og-image.png?v=2", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Melody Online",
+    description:
+      "Your music, online. Audio-first streaming PWA with background playback and lock-screen controls.",
+    images: ["/og-image.png?v=2"],
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/icon.svg?v=2", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [
+      { url: "/apple-icon.png?v=2", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
@@ -40,15 +60,23 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Read the session on the server so signed-in/guest UI is rendered
+  // identically on the server and during client hydration.
+  const session = await auth();
+
   return (
-    <html lang="en" className={`dark ${inter.variable}`}>
+    <html
+      lang="en"
+      className={`dark ${inter.variable}`}
+      style={{ colorScheme: "dark" }}
+    >
       <body className="bg-black font-sans text-[#EEEEEE]">
-        <Providers>
+        <Providers session={session}>
           <PlayerProvider>
             <AppShell>{children}</AppShell>
           </PlayerProvider>

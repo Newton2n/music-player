@@ -24,7 +24,7 @@ export function useKeyboardShortcuts({ seekBy }: UseKeyboardShortcutsProps) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const state = usePlayerStore.getState();
-      if (state.queue.length === 0) return;
+      if (!state.current) return;
 
       switch (e.code) {
         case "Space":

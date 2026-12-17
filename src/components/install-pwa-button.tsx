@@ -9,6 +9,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -19,6 +21,8 @@ export function InstallPwaButton() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const hydrated = useHydrated();
+  const hasPlayedOnce = usePlayerStore((s) => s.hasPlayedOnce);
 
   useEffect(() => {
     if (
@@ -37,7 +41,7 @@ export function InstallPwaButton() {
     const onAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      toast.success("Musi Tube installed!");
+      toast.success("Melody Online installed!");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -49,7 +53,7 @@ export function InstallPwaButton() {
     };
   }, []);
 
-  if (isInstalled || !deferredPrompt) {
+  if (!hydrated || isInstalled || !deferredPrompt || !hasPlayedOnce) {
     return null;
   }
 
@@ -68,14 +72,14 @@ export function InstallPwaButton() {
           variant="outline"
           size="sm"
           onClick={handleInstall}
-          className="rounded-full gap-1.5"
-          aria-label="Install Musi Tube app"
+          className="h-11 gap-1.5 rounded-full border-subtle px-3.5 text-[#EEEEEE] hover:border-[#DC5F00]/60 active:scale-[0.97]"
+          aria-label="Install Melody Online app"
         >
-          <Download className="h-4 w-4 text-primary" />
+          <Download className="h-4 w-4 text-[#CF0A0A]" />
           <span className="hidden md:inline">Install App</span>
         </Button>
       </TooltipTrigger>
-      <TooltipContent>Install Musi Tube PWA</TooltipContent>
+      <TooltipContent>Install Melody Online</TooltipContent>
     </Tooltip>
   );
 }

@@ -15,16 +15,13 @@ interface UseMediaSessionProps {
 export function useMediaSession({ seekTo, seekBy }: UseMediaSessionProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const currentTrack = usePlayerStore((s) => s.current);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
   const prevTrack = usePlayerStore((s) => s.prevTrack);
-
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
 
   // Create silent looping <audio> keep-alive element
   useEffect(() => {
@@ -55,7 +52,7 @@ export function useMediaSession({ seekTo, seekBy }: UseMediaSessionProps) {
     }
   }, [isPlaying, currentTrack]);
 
-  // Update Media Session metadata (96px - 512px artwork)
+  // Update Media Session metadata (96px - 512px artwork) on every track change
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
       return;
@@ -76,13 +73,33 @@ export function useMediaSession({ seekTo, seekBy }: UseMediaSessionProps) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title,
       artist: currentTrack.artist || currentTrack.channelTitle,
-      album: "Musi Tube",
+      album: "Melody Online",
       artwork: [
-        { src: currentTrack.thumbnails.default ?? baseThumb, sizes: "96x96", type: "image/jpeg" },
-        { src: currentTrack.thumbnails.medium ?? baseThumb, sizes: "128x128", type: "image/jpeg" },
-        { src: currentTrack.thumbnails.medium ?? baseThumb, sizes: "192x192", type: "image/jpeg" },
-        { src: currentTrack.thumbnails.high ?? baseThumb, sizes: "256x256", type: "image/jpeg" },
-        { src: currentTrack.thumbnails.standard ?? baseThumb, sizes: "384x384", type: "image/jpeg" },
+        {
+          src: currentTrack.thumbnails.default ?? baseThumb,
+          sizes: "96x96",
+          type: "image/jpeg",
+        },
+        {
+          src: currentTrack.thumbnails.medium ?? baseThumb,
+          sizes: "128x128",
+          type: "image/jpeg",
+        },
+        {
+          src: currentTrack.thumbnails.medium ?? baseThumb,
+          sizes: "192x192",
+          type: "image/jpeg",
+        },
+        {
+          src: currentTrack.thumbnails.high ?? baseThumb,
+          sizes: "256x256",
+          type: "image/jpeg",
+        },
+        {
+          src: currentTrack.thumbnails.standard ?? baseThumb,
+          sizes: "384x384",
+          type: "image/jpeg",
+        },
         { src: baseThumb, sizes: "512x512", type: "image/jpeg" },
       ],
     });
@@ -132,25 +149,33 @@ export function useMediaSession({ seekTo, seekBy }: UseMediaSessionProps) {
     }
 
     const ms = navigator.mediaSession;
-    const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+    const handlers: Array<
+      [MediaSessionAction, MediaSessionActionHandler | null]
+    > = [
       ["play", () => setIsPlaying(true)],
       ["pause", () => setIsPlaying(false)],
-      ["previoustrack", () => {
-        const state = usePlayerStore.getState();
-        if (state.currentTime > 3) {
-          seekTo(0);
-        } else {
-          prevTrack();
-        }
-      }],
+      [
+        "previoustrack",
+        () => {
+          const state = usePlayerStore.getState();
+          if (state.currentTime > 3) {
+            seekTo(0);
+          } else {
+            prevTrack();
+          }
+        },
+      ],
       ["nexttrack", () => nextTrack()],
       ["seekbackward", (details) => seekBy(-(details.seekOffset ?? 10))],
       ["seekforward", (details) => seekBy(details.seekOffset ?? 10)],
-      ["seekto", (details) => {
-        if (typeof details.seekTime === "number") {
-          seekTo(details.seekTime);
-        }
-      }],
+      [
+        "seekto",
+        (details) => {
+          if (typeof details.seekTime === "number") {
+            seekTo(details.seekTime);
+          }
+        },
+      ],
     ];
 
     for (const [action, handler] of handlers) {

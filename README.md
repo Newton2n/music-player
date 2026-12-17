@@ -1,4 +1,4 @@
-# Musi Tube
+# Melody Online
 
 An audio-first, dark-mode **YouTube Music PWA** built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **shadcn/ui**, **Zustand**, **TanStack Query**, and **Auth.js (NextAuth v5)**.
 
@@ -163,3 +163,20 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - Playback uses **only** the official YouTube IFrame Player API. No audio/video streams are extracted, downloaded, or proxied, and ads are never blocked or altered.
 - YouTube Data API v3 provides 10,000 free quota units/day per project; playback via the IFrame Player consumes 0 quota units.
+
+---
+
+## Connect YouTube (Personalized Feed & Autoplay)
+
+Because the official YouTube Data API v3 does not expose a personalized Home feed or related-tracks endpoint, Melody Online uses the server-side `youtubei.js` InnerTube client for `/api/home` and `/api/next` (controlled by `FEED_SOURCE=innertube|official` in `.env.local`).
+
+1. Open **Settings** (`/settings`) and click **Connect YouTube**.
+2. Melody Online starts a Google TV OAuth device-code flow (`POST /api/innertube/auth/start`) and displays a short code and verification URL.
+3. Open the verification URL in your browser, enter the code, and approve access.
+4. The app polls `POST /api/innertube/auth/poll` until complete, then encrypts the resulting OAuth tokens with AES-GCM (key derived from `AUTH_SECRET`) and stores them in an `httpOnly`, `sameSite=lax` cookie (`mt_yt_oauth`).
+5. **Note:** Auth.js Google login is used for app identity and official Data API library access; its tokens do not work with InnerTube, which is why the separate **Connect YouTube** flow is required.
+
+### Terms of Service Notice
+
+- `youtubei.js` uses YouTube's unofficial InnerTube API, which is not officially supported by Google and may break without notice or carry ToS/account risk if abused.
+- If InnerTube fails or `FEED_SOURCE=official` is set, `/api/home` automatically falls back to the official YouTube Data API v3 regional trending music endpoint.

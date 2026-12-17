@@ -1,23 +1,34 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Compass,
-  Disc3,
   Home,
   Library,
   ListMusic,
   Search,
+  Settings,
+  WifiOff,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, triggerHaptic } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { Logo } from "@/components/Logo";
 import { AuthButton } from "@/components/auth-button";
 import { InstallPwaButton } from "@/components/install-pwa-button";
 import { MiniPlayer } from "@/components/player/mini-player";
-import { NowPlayingSheet } from "@/components/player/now-playing-sheet";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
+
+const NowPlayingSheet = dynamic(
+  () =>
+    import("@/components/player/now-playing-sheet").then(
+      (mod) => mod.NowPlayingSheet
+    ),
+  { ssr: false }
+);
 
 const MOBILE_NAV = [
   { href: "/", label: "Home", icon: Home },
@@ -29,13 +40,37 @@ const MOBILE_NAV = [
 const DESKTOP_NAV = [
   ...MOBILE_NAV,
   { href: "/queue", label: "Queue", icon: ListMusic },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [quickQuery, setQuickQuery] = useState("");
-  const queueLength = usePlayerStore((s) => s.queue.length);
+  const [isOffline, setIsOffline] = useState(false);
+  const hydrated = useHydrated();
+
+  const persistedTrack = usePlayerStore((s) => s.current);
+  const userQueueLength = usePlayerStore((s) => s.userQueue.length);
+  const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
+  const autoplay = usePlayerStore((s) => s.autoplay);
+  const currentTrack = hydrated ? persistedTrack : null;
+  const queueLength = hydrated
+    ? userQueueLength + (autoplay ? autoplayQueueLength : 0)
+    : 0;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOffline(!navigator.onLine);
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, []);
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,18 +83,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-black text-[#EEEEEE]">
+    <div
+      className={cn(
+        "min-h-[100dvh] bg-black text-[#EEEEEE]",
+        currentTrack && "xl:pr-[380px]"
+      )}
+    >
+      {/* Screen-reader live announcement for track changes */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {currentTrack
+          ? `Now playing ${currentTrack.title} by ${
+              currentTrack.artist || currentTrack.channelTitle
+            }`
+          : ""}
+      </div>
+
       {/* Slim Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-subtle bg-black md:flex">
-        <div className="flex h-16 items-center gap-2.5 px-5">
+        <div className="flex h-16 items-center px-5">
           <Link
             href="/"
-            className="flex items-center gap-2.5 focus-visible:outline-none"
+            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC5F00]"
+            aria-label="Melody Online Home"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE]">
-              <Disc3 className="h-4 w-4" />
-            </div>
-            <span className="text-base font-bold tracking-tight">Musi Tube</span>
+            <Logo size={32} showWordmark />
           </Link>
         </div>
 
@@ -75,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex min-h-[44px] items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors active:scale-[0.97]",
                   active
                     ? "surface-10 text-[#EEEEEE]"
                     : "text-[#EEEEEE]/60 hover:surface-6 hover:text-[#EEEEEE]"
@@ -109,18 +156,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-h-screen flex-col md:pl-56">
+      <div className="flex min-h-[100dvh] flex-col md:pl-56">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-subtle bg-black px-4 md:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-subtle bg-black/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-6">
           <Link
             href="/"
-            className="flex items-center gap-2 md:hidden"
-            aria-label="Musi Tube Home"
+            className="flex items-center gap-2 rounded-lg md:hidden"
+            aria-label="Melody Online Home"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CF0A0A] text-[#EEEEEE]">
-              <Disc3 className="h-4 w-4" />
-            </div>
-            <span className="font-bold tracking-tight">Musi Tube</span>
+            <Logo size={32} showWordmark />
           </Link>
 
           <form
@@ -134,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onChange={(e) => setQuickQuery(e.target.value)}
               placeholder="Search songs, artists, albums..."
               aria-label="Quick search"
-              className="h-9 rounded-full border-subtle surface-6 pl-9 pr-4 text-[#EEEEEE] placeholder:text-[#EEEEEE]/50"
+              className="h-11 rounded-full border-subtle surface-6 pl-10 pr-4 text-sm text-[#EEEEEE] placeholder:text-[#EEEEEE]/50 focus-visible:ring-[#DC5F00]"
             />
           </form>
 
@@ -144,19 +188,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-36 pt-5 md:px-6 md:pb-24">
+        {isOffline && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 border-b border-[#DC5F00]/40 bg-[#DC5F00]/15 px-4 py-2 text-xs font-medium text-[#EEEEEE]"
+          >
+            <WifiOff className="h-3.5 w-3.5 text-[#DC5F00]" />
+            <span>
+              You&apos;re offline. Saved playlists and history are still usable.
+            </span>
+          </div>
+        )}
+
+        <main
+          key={pathname}
+          className="animate-page-fade mx-auto w-full max-w-[1400px] flex-1 px-4 pb-[calc(140px+env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-24"
+        >
           {children}
         </main>
       </div>
 
-      {/* Persistent Mini Player & Full-screen Now Playing Sheet */}
+      {/* Persistent Mini Player & Now Playing (Sheet on mobile, Docked Right on xl) */}
       <MiniPlayer />
       <NowPlayingSheet />
 
-      {/* Mobile Bottom Nav */}
+      {/* Mobile Bottom Nav (56px + safe-area-inset-bottom) */}
       <nav
         aria-label="Mobile navigation"
-        className="player-blur fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-subtle px-2 md:hidden"
+        className="player-blur fixed inset-x-0 bottom-0 z-30 flex h-[calc(56px+env(safe-area-inset-bottom))] items-start justify-around border-t border-subtle px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {MOBILE_NAV.map((item) => {
           const Icon = item.icon;
@@ -168,12 +227,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => triggerHaptic(8)}
               className={cn(
-                "flex min-w-[60px] flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors",
-                active ? "text-[#CF0A0A]" : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
+                "relative flex h-14 min-w-[64px] flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors active:scale-[0.97]",
+                active
+                  ? "text-[#EEEEEE]"
+                  : "text-[#EEEEEE]/60 hover:text-[#EEEEEE]"
               )}
             >
-              <Icon className="h-5 w-5" />
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-[2px] w-8 rounded-full bg-[#CF0A0A]"
+                />
+              )}
+              <Icon className={cn("h-5 w-5", active && "text-[#CF0A0A]")} />
               <span>{item.label}</span>
             </Link>
           );

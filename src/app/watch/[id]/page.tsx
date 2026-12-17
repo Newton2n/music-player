@@ -19,6 +19,7 @@ import {
 import { VideoCard } from "@/components/media-card";
 import { usePlayerContext } from "@/components/player/player-context";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import { fetchApiJson } from "@/lib/youtube-client";
 import type { VideoDetailsResponse } from "@/types/youtube";
 
@@ -28,18 +29,17 @@ export default function WatchPage() {
   const slotRef = useRef<HTMLDivElement | null>(null);
 
   const { registerWatchSlot } = usePlayerContext();
+  const hydrated = useHydrated();
 
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
-  const mode = usePlayerStore((s) => s.mode);
-  const localPlaylists = usePlayerStore((s) => s.localPlaylists);
+  const persistedMode = usePlayerStore((s) => s.mode);
+  const persistedLocalPlaylists = usePlayerStore((s) => s.localPlaylists);
+  const mode = hydrated ? persistedMode : "audio";
+  const localPlaylists = hydrated ? persistedLocalPlaylists : [];
   const playTrack = usePlayerStore((s) => s.playTrack);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
   const setMode = usePlayerStore((s) => s.setMode);
   const saveToLocalPlaylist = usePlayerStore((s) => s.saveToLocalPlaylist);
-
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
 
   const videoQuery = useQuery({
     queryKey: ["youtube", "video", videoId],
@@ -57,12 +57,13 @@ export default function WatchPage() {
   }, [registerWatchSlot]);
 
   useEffect(() => {
+    if (!hydrated) return;
     const video = videoQuery.data?.video;
     if (!video) return;
-    if (currentTrack?.id !== video.id) {
-      playTrack(video, [video, ...(videoQuery.data?.related ?? [])]);
+    if (usePlayerStore.getState().current?.id !== video.id) {
+      playTrack(video);
     }
-  }, [videoQuery.data, currentTrack?.id, playTrack]);
+  }, [hydrated, videoQuery.data, playTrack]);
 
   const video = videoQuery.data?.video;
   const related = videoQuery.data?.related ?? [];
@@ -146,7 +147,7 @@ export default function WatchPage() {
               <Button
                 size="sm"
                 onClick={() => {
-                  playTrack(video, [video, ...related]);
+                  playTrack(video);
                   toast.success("Playing now");
                 }}
                 className="rounded-full bg-[#CF0A0A] text-[#EEEEEE] hover:bg-[#CF0A0A]/90"
@@ -227,7 +228,7 @@ export default function WatchPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-2">
             {related.map((item) => (
-              <VideoCard key={item.id} item={item} queueContext={related} />
+              <VideoCard key={item.id} item={item} />
             ))}
           </div>
         )}

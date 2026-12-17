@@ -1,4 +1,4 @@
-const CACHE_NAME = "musi-tube-shell-v1";
+const CACHE_NAME = "melody-online-v1";
 const OFFLINE_URL = "/offline";
 
 const APP_SHELL_ASSETS = [
@@ -6,12 +6,14 @@ const APP_SHELL_ASSETS = [
   "/search",
   "/library",
   "/queue",
+  "/settings",
   "/offline",
   "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/icon-maskable-192.png",
-  "/icons/icon-maskable-512.png"
+  "/icons/icon-192.png?v=2",
+  "/icons/icon-512.png?v=2",
+  "/icons/maskable-192.png?v=2",
+  "/icons/maskable-512.png?v=2",
+  "/icons/monochrome-512.png?v=2"
 ];
 
 self.addEventListener("install", (event) => {

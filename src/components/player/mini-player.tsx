@@ -1,24 +1,41 @@
 "use client";
 
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
-import { Pause, Play, SkipForward } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { motion, AnimatePresence, type PanInfo } from "framer-motion";
+import { Loader2, Pause, Play, SkipForward } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
+import { triggerHaptic } from "@/lib/utils";
 
 export function MiniPlayer() {
-  const queue = usePlayerStore((s) => s.queue);
-  const currentIndex = usePlayerStore((s) => s.currentIndex);
+  const hydrated = useHydrated();
+  const persistedTrack = usePlayerStore((s) => s.current);
+  const currentTrack = hydrated ? persistedTrack : null;
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isBuffering = usePlayerStore((s) => s.isBuffering);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const prevTrack = usePlayerStore((s) => s.prevTrack);
   const setExpanded = usePlayerStore((s) => s.setExpanded);
 
-  const currentTrack = currentIndex >= 0 ? queue[currentIndex] : null;
   const progressPct =
     duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  const handleHorizontalSwipe = (
+    _: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (info.offset.x < -60 || info.velocity.x < -400) {
+      triggerHaptic();
+      nextTrack();
+    } else if (info.offset.x > 60 || info.velocity.x > 400) {
+      triggerHaptic();
+      prevTrack();
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -28,7 +45,11 @@ export function MiniPlayer() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 72, opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-16 left-0 right-0 z-30 md:bottom-0 md:left-56"
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.2}
+          onDragEnd={handleHorizontalSwipe}
+          className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] left-0 right-0 z-30 md:bottom-0 md:left-56 xl:hidden"
         >
           <div className="player-blur relative border-t border-subtle">
             {/* Thin #CF0A0A progress line on top */}
@@ -39,11 +60,14 @@ export function MiniPlayer() {
               />
             </div>
 
-            <div className="flex items-center gap-3 px-3 py-2.5 md:px-5">
+            <div className="flex items-center gap-3 px-3 py-2 md:px-5">
               <button
                 type="button"
-                onClick={() => setExpanded(true)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                onClick={() => {
+                  triggerHaptic();
+                  setExpanded(true);
+                }}
+                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC5F00] active:scale-[0.99]"
                 aria-label="Open Now Playing"
               >
                 <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#EEEEEE]/10">
@@ -66,29 +90,33 @@ export function MiniPlayer() {
               </button>
 
               <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="h-11 w-11 rounded-full text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
+                <IconButton
+                  onClick={() => {
+                    triggerHaptic();
+                    setIsPlaying(!isPlaying);
+                  }}
                   aria-label={isPlaying ? "Pause" : "Play"}
+                  className="text-[#EEEEEE]"
                 >
-                  {isPlaying ? (
+                  {isBuffering && isPlaying ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[#CF0A0A]" />
+                  ) : isPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />
                   ) : (
-                    <Play className="h-5 w-5 fill-current ml-0.5" />
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
                   )}
-                </Button>
+                </IconButton>
 
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => nextTrack()}
-                  className="h-11 w-11 rounded-full text-[#EEEEEE] hover:bg-[#EEEEEE]/10"
+                <IconButton
+                  onClick={() => {
+                    triggerHaptic();
+                    nextTrack();
+                  }}
                   aria-label="Next track"
+                  className="text-[#EEEEEE]"
                 >
                   <SkipForward className="h-5 w-5" />
-                </Button>
+                </IconButton>
               </div>
             </div>
           </div>

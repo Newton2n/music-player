@@ -2,14 +2,24 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MoodChips, MOODS, type MoodId } from "@/components/mood-chips";
+import { MoodChips } from "@/components/mood-chips";
 import { MediaCardSkeleton, VideoCard } from "@/components/media-card";
 import { fetchApiJson } from "@/lib/youtube-client";
 import type { MediaItem, SearchPageResult } from "@/types/youtube";
 
+const EXPLORE_MOODS = [
+  { id: "energize", label: "Energize", query: "energetic upbeat hits" },
+  { id: "relax", label: "Relax", query: "chill acoustic relax" },
+  { id: "workout", label: "Workout", query: "workout gym motivation" },
+  { id: "focus", label: "Focus", query: "lofi ambient focus instrumental" },
+  { id: "commute", label: "Commute", query: "indie pop drive" },
+  { id: "party", label: "Party", query: "dance party club hits" },
+  { id: "sad", label: "Sad", query: "sad emotional ballads" },
+] as const;
+
 export default function ExplorePage() {
-  const [selectedMood, setSelectedMood] = useState<MoodId | null>(null);
-  const activeMoodObj = MOODS.find((m) => m.id === selectedMood);
+  const [selectedMood, setSelectedMood] = useState<string | null>(null);
+  const activeMoodObj = EXPLORE_MOODS.find((m) => m.label === selectedMood);
 
   const trendingQuery = useQuery({
     queryKey: ["youtube", "trending", "explore"],
@@ -54,8 +64,12 @@ export default function ExplorePage() {
       </div>
 
       <MoodChips
-        selectedMood={selectedMood}
-        onSelectMood={setSelectedMood}
+        chips={EXPLORE_MOODS.map((m) => ({
+          label: m.label,
+          isSelected: selectedMood === m.label,
+        }))}
+        selectedChip={selectedMood}
+        onSelectChip={setSelectedMood}
       />
 
       {isLoading ? (
@@ -67,7 +81,7 @@ export default function ExplorePage() {
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {items.map((item) => (
-            <VideoCard key={item.id} item={item} queueContext={items} />
+            <VideoCard key={item.id} item={item} />
           ))}
         </div>
       )}

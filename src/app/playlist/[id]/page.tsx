@@ -19,7 +19,7 @@ interface PlaylistDetailsResponse {
 export default function PlaylistPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const playTrack = usePlayerStore((s) => s.playTrack);
+  const playPlaylist = usePlayerStore((s) => s.playPlaylist);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const shuffle = usePlayerStore((s) => s.shuffle);
 
@@ -37,7 +37,7 @@ export default function PlaylistPage() {
 
   const handlePlayAll = () => {
     if (items.length === 0) return;
-    playTrack(items[0], items);
+    playPlaylist(items, 0);
     router.push(`/watch/${items[0].id}`);
   };
 
@@ -45,7 +45,7 @@ export default function PlaylistPage() {
     if (items.length === 0) return;
     if (!shuffle) toggleShuffle();
     const randomIdx = Math.floor(Math.random() * items.length);
-    playTrack(items[randomIdx], items);
+    playPlaylist(items, randomIdx);
     router.push(`/watch/${items[randomIdx].id}`);
   };
 
@@ -108,7 +108,7 @@ export default function PlaylistPage() {
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {items.map((item) => (
-            <VideoCard key={item.id} item={item} queueContext={items} />
+            <VideoCard key={item.id} item={item} />
           ))}
         </div>
       )}
