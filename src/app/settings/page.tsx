@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import { triggerHaptic } from "@/lib/utils";
 
 const ConnectYouTubeCard = dynamic(
@@ -72,8 +73,21 @@ function SettingToggle({
   );
 }
 
+function SettingToggleSkeleton() {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2" aria-hidden="true">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-24 bg-[#EEEEEE]/10" />
+        <Skeleton className="h-3 w-56 bg-[#EEEEEE]/6" />
+      </div>
+      <Skeleton className="h-7 w-12 shrink-0 rounded-full bg-[#EEEEEE]/10" />
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const { data: session } = useSession();
+  const hydrated = useHydrated();
   const queryClient = useQueryClient();
 
   const autoplay = usePlayerStore((s) => s.autoplay);
@@ -167,18 +181,27 @@ export default function SettingsPage() {
           Playback
         </h2>
         <div className="divide-y divide-[#EEEEEE]/10 rounded-lg border border-subtle surface-6 px-5 py-3">
-          <SettingToggle
-            label="Autoplay"
-            description="Keep playing recommended songs when your queue ends."
-            checked={autoplay}
-            onToggle={toggleAutoplay}
-          />
-          <SettingToggle
-            label="Audio-only default"
-            description="Start new tracks in Song mode instead of Video mode."
-            checked={defaultAudioOnly}
-            onToggle={() => setDefaultAudioOnly(!defaultAudioOnly)}
-          />
+          {!hydrated ? (
+            <>
+              <SettingToggleSkeleton />
+              <SettingToggleSkeleton />
+            </>
+          ) : (
+            <>
+              <SettingToggle
+                label="Autoplay"
+                description="Keep playing recommended songs when your queue ends."
+                checked={autoplay}
+                onToggle={toggleAutoplay}
+              />
+              <SettingToggle
+                label="Audio-only default"
+                description="Start new tracks in Song mode instead of Video mode."
+                checked={defaultAudioOnly}
+                onToggle={() => setDefaultAudioOnly(!defaultAudioOnly)}
+              />
+            </>
+          )}
         </div>
       </section>
 
@@ -201,6 +224,7 @@ export default function SettingsPage() {
             variant="outline"
             size="sm"
             onClick={() => void handleClearCacheAndHistory()}
+            disabled={!hydrated}
             className="h-11 shrink-0 rounded-full border-subtle text-[#CF0A0A] hover:text-[#CF0A0A]"
           >
             <Trash2 className="h-4 w-4" />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Loader2, Music2, RefreshCw } from "lucide-react";
@@ -62,9 +62,15 @@ export default function HomePage() {
   const touchStartYRef = useRef<number | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
   const fallbackToastShownRef = useRef(false);
+  // Start with deterministic values that are identical on the server and
+  // client, then resolve browser locale/time-zone dependent values after mount.
+  const [regionCode, setRegionCode] = useState("US");
+  const [greeting, setGreeting] = useState("Welcome back");
 
-  const regionCode = useMemo(() => getClientRegion(), []);
-  const greeting = useMemo(() => getGreeting(), []);
+  useEffect(() => {
+    setRegionCode(getClientRegion());
+    setGreeting(getGreeting());
+  }, []);
 
   const homeQuery = useInfiniteQuery({
     queryKey: [
@@ -229,7 +235,7 @@ export default function HomePage() {
             </Avatar>
           )}
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#EEEEEE] sm:text-2xl">
+            <h1 className="min-h-[1.75rem] text-xl font-bold tracking-tight text-[#EEEEEE] sm:min-h-[2rem] sm:text-2xl">
               {firstName ? `${greeting}, ${firstName}` : greeting}
             </h1>
           </div>

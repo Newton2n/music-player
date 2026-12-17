@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { auth } from "@/auth";
 import { Providers } from "@/components/providers";
 import { PlayerProvider } from "@/components/player/player-context";
 import { AppShell } from "@/components/app-shell";
@@ -59,18 +60,23 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Read the session on the server so signed-in/guest UI is rendered
+  // identically on the server and during client hydration.
+  const session = await auth();
+
   return (
-    <html lang="en" className={`dark ${inter.variable}`}>
-      <head>
-        <meta name="theme-color" content="#000000" />
-      </head>
+    <html
+      lang="en"
+      className={`dark ${inter.variable}`}
+      style={{ colorScheme: "dark" }}
+    >
       <body className="bg-black font-sans text-[#EEEEEE]">
-        <Providers>
+        <Providers session={session}>
           <PlayerProvider>
             <AppShell>{children}</AppShell>
           </PlayerProvider>

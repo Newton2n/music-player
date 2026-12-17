@@ -1,7 +1,11 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware";
 import type { Track, UpNextResponse } from "@/types/youtube";
 
 export type RepeatMode = "off" | "all" | "one";
@@ -21,7 +25,7 @@ const AUTOPLAY_LOW_WATERMARK = 3;
 export const STORAGE_KEY = "melody-online-player-v1";
 const LEGACY_STORAGE_KEYS = ["musi-tube-player-v2", "musi-tube-player-v1"];
 
-function migrateLegacyStorage() {
+export function migrateLegacyStorage() {
   if (typeof window === "undefined") return;
   try {
     if (!localStorage.getItem(STORAGE_KEY)) {
@@ -50,7 +54,11 @@ function migrateLegacyStorage() {
   }
 }
 
-migrateLegacyStorage();
+const noopStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
 
 function pushHistory(history: Track[], track: Track): Track[] {
   const filtered = history.filter((item) => item.id !== track.id);
@@ -598,7 +606,13 @@ export const usePlayerStore = create<PlayerState>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      // Always provide a storage implementation so the persist API exists on
+      // the server, but never touch localStorage until rehydration is
+      // explicitly triggered from a client effect.
+      storage: createJSONStorage(() =>
+        typeof window !== "undefined" ? window.localStorage : noopStorage
+      ),
+      skipHydration: true,
       partialize: (state) => ({
         current: state.current,
         userQueue: state.userQueue,
@@ -620,3 +634,13 @@ export const usePlayerStore = create<PlayerState>()(
     }
   )
 );
+
+/**
+ * Rehydrates the persisted player store on the client. Called exactly once from
+ * a client effect (see StoreHydrator) after the initial hydration render so the
+ * server HTML and the first client render both use the store defaults.
+ */
+export async function rehydratePlayerStore(): Promise<void> {
+  migrateLegacyStorage();
+  await usePlayerStore.persist.rehydrate();
+}

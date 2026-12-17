@@ -26,6 +26,7 @@ import { usePlayerStore } from "@/store/usePlayerStore";
 import { usePlayerContext } from "@/components/player/player-context";
 import { QueueList } from "@/components/player/queue-list";
 import { formatDuration, triggerHaptic } from "@/lib/utils";
+import { useHydrated } from "@/hooks/useHydrated";
 
 function useArtworkTint(src: string | undefined): string {
   const [tint, setTint] = useState("rgba(207, 10, 10, 0.2)");
@@ -78,6 +79,7 @@ function useArtworkTint(src: string | undefined): string {
 }
 
 export function NowPlayingSheet() {
+  const hydrated = useHydrated();
   const [showQueue, setShowQueue] = useState(false);
   const [isDesktopXl, setIsDesktopXl] = useState(false);
   const [isTitleOverflowing, setIsTitleOverflowing] = useState(false);
@@ -127,7 +129,8 @@ export function NowPlayingSheet() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  const isVisible = Boolean(currentTrack && (isExpanded || isDesktopXl));
+  const isVisible =
+    hydrated && Boolean(currentTrack && (isExpanded || isDesktopXl));
 
   useEffect(() => {
     if (isVisible && mode === "video" && !showQueue) {
@@ -214,9 +217,9 @@ export function NowPlayingSheet() {
       {isVisible && currentTrack && (
         <motion.div
           ref={sheetRef}
-          initial={isDesktopXl ? { opacity: 0 } : { y: "100%" }}
-          animate={isDesktopXl ? { opacity: 1 } : { y: 0 }}
-          exit={isDesktopXl ? { opacity: 0 } : { y: "100%" }}
+          initial={{ opacity: 0, y: 32 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 32 }}
           transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
           drag={isDesktopXl ? false : "y"}
           dragConstraints={{ top: 0, bottom: 0 }}
@@ -225,36 +228,28 @@ export function NowPlayingSheet() {
           style={{
             background: `linear-gradient(180deg, ${tintColor} 0%, #000000 58%)`,
           }}
-          className={
-            isDesktopXl
-              ? "fixed inset-y-0 right-0 z-30 flex h-[100dvh] w-[380px] flex-col border-l border-subtle bg-black text-[#EEEEEE]"
-              : "fixed inset-0 z-50 flex h-[100dvh] flex-col rounded-t-3xl bg-black pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-[#EEEEEE]"
-          }
+          className="fixed inset-0 z-50 flex h-[100dvh] flex-col rounded-t-3xl bg-black pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-[#EEEEEE] xl:inset-y-0 xl:left-auto xl:right-0 xl:z-30 xl:w-[380px] xl:rounded-none xl:border-l xl:border-subtle xl:bg-black xl:pt-0 xl:pb-0"
           role={isDesktopXl ? "complementary" : "dialog"}
           aria-modal={!isDesktopXl}
           aria-label="Now Playing"
         >
           {/* Top Bar */}
           <div className="flex flex-col items-center px-4 pb-2 pt-3">
-            {!isDesktopXl && (
-              <div
-                className="mb-3 h-1 w-10 rounded-full bg-[#EEEEEE]/20"
-                aria-hidden="true"
-              />
-            )}
+            <div
+              className="mb-3 h-1 w-10 rounded-full bg-[#EEEEEE]/20 xl:hidden"
+              aria-hidden="true"
+            />
             <div className="flex w-full max-w-xl items-center justify-between">
-              {!isDesktopXl ? (
-                <IconButton
-                  onClick={() => setExpanded(false)}
-                  aria-label="Minimize Now Playing"
-                >
-                  <ChevronDown className="h-5 w-5" />
-                </IconButton>
-              ) : (
-                <span className="px-2 text-xs font-bold uppercase tracking-wider text-[#EEEEEE]/60">
-                  Now Playing
-                </span>
-              )}
+              <IconButton
+                onClick={() => setExpanded(false)}
+                aria-label="Minimize Now Playing"
+                className="xl:hidden"
+              >
+                <ChevronDown className="h-5 w-5" />
+              </IconButton>
+              <span className="hidden px-2 text-xs font-bold uppercase tracking-wider text-[#EEEEEE]/60 xl:inline">
+                Now Playing
+              </span>
 
               {/* Song | Video Segmented Toggle */}
               <div

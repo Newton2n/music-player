@@ -31,7 +31,9 @@ import {
 import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import type { Track } from "@/types/youtube";
 import { formatDuration, triggerHaptic } from "@/lib/utils";
 
@@ -131,7 +133,38 @@ function SortableUserQueueRow({
   );
 }
 
+function QueueListSkeleton() {
+  return (
+    <div className="space-y-5" aria-hidden="true">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-28 bg-[#EEEEEE]/10" />
+        <div className="flex items-center gap-3 rounded-lg border border-subtle surface-6 p-2.5">
+          <Skeleton className="h-11 w-16 rounded-lg bg-[#EEEEEE]/10" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/3 bg-[#EEEEEE]/10" />
+            <Skeleton className="h-3 w-1/3 bg-[#EEEEEE]/6" />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-36 bg-[#EEEEEE]/10" />
+        {Array.from({ length: 2 }).map((_, i) => (
+          <Skeleton
+            key={i}
+            className="h-[60px] w-full rounded-lg bg-[#EEEEEE]/10"
+          />
+        ))}
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-24 bg-[#EEEEEE]/10" />
+        <Skeleton className="h-16 w-full rounded-lg bg-[#EEEEEE]/10" />
+      </div>
+    </div>
+  );
+}
+
 export function QueueList() {
+  const hydrated = useHydrated();
   const current = usePlayerStore((s) => s.current);
   const userQueue = usePlayerStore((s) => s.userQueue);
   const autoplayQueue = usePlayerStore((s) => s.autoplayQueue);
@@ -175,6 +208,10 @@ export function QueueList() {
       },
     });
   };
+
+  if (!hydrated) {
+    return <QueueListSkeleton />;
+  }
 
   if (!current && userQueue.length === 0 && autoplayQueue.length === 0) {
     return (

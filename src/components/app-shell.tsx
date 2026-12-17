@@ -20,6 +20,7 @@ import { AuthButton } from "@/components/auth-button";
 import { InstallPwaButton } from "@/components/install-pwa-button";
 import { MiniPlayer } from "@/components/player/mini-player";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 
 const NowPlayingSheet = dynamic(
   () =>
@@ -47,12 +48,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [quickQuery, setQuickQuery] = useState("");
   const [isOffline, setIsOffline] = useState(false);
+  const hydrated = useHydrated();
 
-  const currentTrack = usePlayerStore((s) => s.current);
+  const persistedTrack = usePlayerStore((s) => s.current);
   const userQueueLength = usePlayerStore((s) => s.userQueue.length);
   const autoplayQueueLength = usePlayerStore((s) => s.autoplayQueue.length);
   const autoplay = usePlayerStore((s) => s.autoplay);
-  const queueLength = userQueueLength + (autoplay ? autoplayQueueLength : 0);
+  const currentTrack = hydrated ? persistedTrack : null;
+  const queueLength = hydrated
+    ? userQueueLength + (autoplay ? autoplayQueueLength : 0)
+    : 0;
 
   useEffect(() => {
     if (typeof window === "undefined") return;

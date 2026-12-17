@@ -2,10 +2,13 @@
 
 import { ListMusic, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { QueueList } from "@/components/player/queue-list";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 
 export default function QueuePage() {
+  const hydrated = useHydrated();
   const userQueueCount = usePlayerStore((s) => s.userQueue.length);
   const autoplayQueueCount = usePlayerStore((s) => s.autoplayQueue.length);
   const autoplay = usePlayerStore((s) => s.autoplay);
@@ -24,13 +27,17 @@ export default function QueuePage() {
             <h1 className="text-2xl font-bold tracking-tight text-[#EEEEEE]">
               Playback Queue
             </h1>
-            <p className="text-xs text-[#EEEEEE]/60">
-              Drag user-queued tracks to reorder • {totalUpcoming} up next
-            </p>
+            {hydrated ? (
+              <p className="text-xs text-[#EEEEEE]/60">
+                Drag user-queued tracks to reorder • {totalUpcoming} up next
+              </p>
+            ) : (
+              <Skeleton className="mt-1 h-3 w-56 bg-[#EEEEEE]/10" />
+            )}
           </div>
         </div>
 
-        {totalUpcoming > 0 && (
+        {hydrated && totalUpcoming > 0 && (
           <Button
             variant="outline"
             size="sm"

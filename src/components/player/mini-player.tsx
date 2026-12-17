@@ -5,10 +5,13 @@ import { motion, AnimatePresence, type PanInfo } from "framer-motion";
 import { Loader2, Pause, Play, SkipForward } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import { triggerHaptic } from "@/lib/utils";
 
 export function MiniPlayer() {
-  const currentTrack = usePlayerStore((s) => s.current);
+  const hydrated = useHydrated();
+  const persistedTrack = usePlayerStore((s) => s.current);
+  const currentTrack = hydrated ? persistedTrack : null;
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const currentTime = usePlayerStore((s) => s.currentTime);

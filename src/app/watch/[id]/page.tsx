@@ -19,6 +19,7 @@ import {
 import { VideoCard } from "@/components/media-card";
 import { usePlayerContext } from "@/components/player/player-context";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import { fetchApiJson } from "@/lib/youtube-client";
 import type { VideoDetailsResponse } from "@/types/youtube";
 
@@ -28,10 +29,12 @@ export default function WatchPage() {
   const slotRef = useRef<HTMLDivElement | null>(null);
 
   const { registerWatchSlot } = usePlayerContext();
+  const hydrated = useHydrated();
 
-  const currentTrack = usePlayerStore((s) => s.current);
-  const mode = usePlayerStore((s) => s.mode);
-  const localPlaylists = usePlayerStore((s) => s.localPlaylists);
+  const persistedMode = usePlayerStore((s) => s.mode);
+  const persistedLocalPlaylists = usePlayerStore((s) => s.localPlaylists);
+  const mode = hydrated ? persistedMode : "audio";
+  const localPlaylists = hydrated ? persistedLocalPlaylists : [];
   const playTrack = usePlayerStore((s) => s.playTrack);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
@@ -54,12 +57,13 @@ export default function WatchPage() {
   }, [registerWatchSlot]);
 
   useEffect(() => {
+    if (!hydrated) return;
     const video = videoQuery.data?.video;
     if (!video) return;
-    if (currentTrack?.id !== video.id) {
+    if (usePlayerStore.getState().current?.id !== video.id) {
       playTrack(video);
     }
-  }, [videoQuery.data, currentTrack?.id, playTrack]);
+  }, [hydrated, videoQuery.data, playTrack]);
 
   const video = videoQuery.data?.video;
   const related = videoQuery.data?.related ?? [];

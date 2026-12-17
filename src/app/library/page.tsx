@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   MediaCardSkeleton,
   PlaylistCard,
@@ -25,6 +26,7 @@ import {
 } from "@/components/media-card";
 import { fetchApiJson } from "@/lib/youtube-client";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 import type { MediaItem, PlaylistSummary } from "@/types/youtube";
 
 type SortMode = "recent" | "title";
@@ -32,6 +34,7 @@ type SortMode = "recent" | "title";
 export default function LibraryPage() {
   const { data: session } = useSession();
   const isAuthenticated = Boolean(session?.accessToken);
+  const hydrated = useHydrated();
 
   const [filterText, setFilterText] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("recent");
@@ -68,7 +71,9 @@ export default function LibraryPage() {
           )
         : items;
       if (sortMode === "title") {
-        return [...filtered].sort((a, b) => a.title.localeCompare(b.title));
+        return [...filtered].sort((a, b) =>
+          a.title.localeCompare(b.title, "en-US")
+        );
       }
       return filtered;
     };
@@ -131,6 +136,29 @@ export default function LibraryPage() {
         </TabsList>
 
         <TabsContent value="playlists" className="space-y-8 pt-2">
+          {!hydrated ? (
+            <section className="space-y-3" aria-hidden="true">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-4 w-4 bg-[#EEEEEE]/10" />
+                <Skeleton className="h-5 w-32 bg-[#EEEEEE]/10" />
+              </div>
+              <div className="rounded-lg border border-subtle surface-6 p-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-2">
+                    <Skeleton className="h-5 w-28 bg-[#EEEEEE]/10" />
+                    <Skeleton className="h-3 w-24 bg-[#EEEEEE]/6" />
+                  </div>
+                  <Skeleton className="h-11 w-24 rounded-full bg-[#EEEEEE]/10" />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <MediaCardSkeleton key={i} />
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : (
+            <>
           {/* Local Saved Mixes */}
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 text-base font-semibold text-[#EEEEEE]">
@@ -215,6 +243,8 @@ export default function LibraryPage() {
               )}
             </section>
           )}
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="liked" className="pt-2">
@@ -255,24 +285,19 @@ export default function LibraryPage() {
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4 pt-2">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-[#EEEEEE]/60">
-              {history.length} recently played tracks
-            </p>
-            {history.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clearHistory}
-                className="h-11 rounded-full border-subtle text-[#CF0A0A] hover:text-[#CF0A0A]"
-              >
-                <Trash2 className="h-4 w-4" />
-                Clear history
-              </Button>
-            )}
-          </div>
-
-          {historyItems.length === 0 ? (
+          {!hydrated ? (
+            <div className="space-y-4" aria-hidden="true">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-44 bg-[#EEEEEE]/10" />
+                <Skeleton className="h-11 w-32 rounded-full bg-[#EEEEEE]/10" />
+              </div>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <MediaCardSkeleton key={i} />
+                ))}
+              </div>
+            </div>
+          ) : historyItems.length === 0 ? (
             <EmptyState
               icon={History}
               title="Nothing here yet"

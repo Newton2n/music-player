@@ -10,6 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useHydrated } from "@/hooks/useHydrated";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -20,6 +21,7 @@ export function InstallPwaButton() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const hydrated = useHydrated();
   const hasPlayedOnce = usePlayerStore((s) => s.hasPlayedOnce);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function InstallPwaButton() {
     };
   }, []);
 
-  if (isInstalled || !deferredPrompt || !hasPlayedOnce) {
+  if (!hydrated || isInstalled || !deferredPrompt || !hasPlayedOnce) {
     return null;
   }
 

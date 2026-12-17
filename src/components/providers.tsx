@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
-import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { StoreHydrator } from "@/components/store-hydrator";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+interface ProvidersProps {
+  children: React.ReactNode;
+  session: Session | null;
+}
+
+export function Providers({ children, session }: ProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -32,33 +38,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <SessionProvider>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="dark"
-        forcedTheme="dark"
-        disableTransitionOnChange
-      >
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider delayDuration={300}>
-            {children}
-            <Toaster
-              position="bottom-center"
-              offset={140}
-              mobileOffset={140}
-              richColors
-              closeButton
-              toastOptions={{
-                style: {
-                  background: "#141414",
-                  border: "1px solid rgba(238, 238, 238, 0.14)",
-                  color: "#EEEEEE",
-                },
-              }}
-            />
-          </TooltipProvider>
-        </QueryClientProvider>
-      </ThemeProvider>
+    <SessionProvider session={session}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider delayDuration={300}>
+          <StoreHydrator />
+          {children}
+          <Toaster
+            position="bottom-center"
+            offset={140}
+            mobileOffset={140}
+            richColors
+            closeButton
+            toastOptions={{
+              style: {
+                background: "#141414",
+                border: "1px solid rgba(238, 238, 238, 0.14)",
+                color: "#EEEEEE",
+              },
+            }}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>
     </SessionProvider>
   );
 }
